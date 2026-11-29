@@ -1,11 +1,11 @@
-# Copy these into a file named .env.local (local) and into Vercel → Settings → Environment Variables (live).
+# Copy these into a file named .env.local (local) and into Vercel -> Settings -> Environment Variables (live).
 # Never commit .env.local to GitHub.
 
-# REQUIRED (2)
+# REQUIRED (2) - both are PUBLIC-safe values; security comes from Row-Level Security in Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR-ANON-PUBLIC-KEY
 
-# OPTIONAL (3) - certificate branding; defaults are used if omitted
-NEXT_PUBLIC_AUTHORITY_NAME=Vehicle Fitness Inspection Authority
-NEXT_PUBLIC_AUTHORITY_SUBTITLE=Government of Pakistan
+# OPTIONAL (1) - certificate validity in months (default 12)
 NEXT_PUBLIC_CERT_VALIDITY_MONTHS=12
+
+# NEVER put the Supabase service_role key anywhere in this project. The app does not need it.

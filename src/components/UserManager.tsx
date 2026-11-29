@@ -222,9 +222,9 @@ function AddUserForm({
         <input
           className={input}
           type="text"
-          placeholder="Password (min 6)"
+          placeholder="Password (min 8)"
           required
-          minLength={6}
+          minLength={8}
           autoComplete="off"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -276,8 +276,8 @@ function ResetPasswordModal({
         <input
           className={input}
           type="text"
-          placeholder="New password (min 6 characters)"
-          minLength={6}
+          placeholder="New password (min 8 characters)"
+          minLength={8}
           required
           autoFocus
           autoComplete="off"
