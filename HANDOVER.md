@@ -5,9 +5,9 @@ You can run, edit and deploy CFX with **no Claude involvement**. Everything live
 ## 1. Services and environment variables
 | # | Service | Role | You own it at |
 |---|---------|------|---------------|
-| 1 | GitHub | Source code (repo `khaleelahmed44/fitness-application`, branch `main`) | github.com |
-| 2 | Vercel | Hosting. Every push to `main` auto-deploys | vercel.com (project `fitness-application-web`) |
-| 3 | Supabase | Database, Auth, Row-Level Security (project ref `kmqdjvfmtlaowemoqpft`) | supabase.com |
+| 1 | GitHub | Source code (repo `rajarkhaleel-cmyk/cfx-portal`, branch `main`) | github.com |
+| 2 | Vercel | Hosting. Every push to `main` auto-deploys | vercel.com (account rajarkhaleel@gmail.com, project `cfx-portal`) |
+| 3 | Supabase | Database, Auth, Row-Level Security (project ref `xurbiwhhifebfgwggowx`, region ap-south-1) | supabase.com |
 
 Environment variables (Vercel → Project → Settings → Environment Variables, and `.env.local` locally):
 - `NEXT_PUBLIC_SUPABASE_URL` (required)
@@ -15,7 +15,6 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 - `NEXT_PUBLIC_CERT_VALIDITY_MONTHS` (optional, default 12)
 
 Never use or store the Supabase `service_role` key; the app does not need it.
-Old unused vars `NEXT_PUBLIC_AUTHORITY_NAME` / `NEXT_PUBLIC_AUTHORITY_SUBTITLE` can be deleted in Vercel.
 
 ## 2. Folder map
 ```
@@ -26,7 +25,7 @@ src/lib/            auth.ts, vehicle-actions.ts, supabase/{client,server,middlew
                     import/{parse,xlsx-native}.ts, export/*
 src/types/database.ts
 src/middleware.ts   redirects anonymous users to /login
-supabase/migrations/001 … 011   run in numeric order on a fresh Supabase project
+supabase/migrations/001 … 012   run in numeric order on a fresh Supabase project
 next.config.mjs     security headers
 ```
 
