@@ -18,6 +18,7 @@ interface Preview {
   valid: ParseResult["valid"];
   invalid: ParseResult["invalid"];
   totalRows: number;
+  ignored: number;
 }
 
 export default function ImportModal({ existingJumpers, onImport, onClose }: Props) {
@@ -46,7 +47,7 @@ export default function ImportModal({ existingJumpers, onImport, onClose }: Prop
         } else valid.push(r);
       }
       invalid.sort((a, b) => a.line - b.line);
-      setPreview({ fileName: file.name, valid, invalid, totalRows: parsed.totalRows });
+      setPreview({ fileName: file.name, valid, invalid, totalRows: parsed.totalRows, ignored: parsed.ignored });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not read the file.");
     } finally {
