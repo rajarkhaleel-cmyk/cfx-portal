@@ -20,7 +20,10 @@ export interface ParsedRow {
 export interface ParseResult {
   valid: ParsedRow[];
   invalid: { line: number; message: string }[];
+  /** Data rows in the file (excluding the header, blank rows and the sample row) */
   totalRows: number;
+  /** Blank / S.No-only / sample rows that were silently ignored */
+  ignored: number;
 }
 
 interface RawRow {
@@ -48,6 +51,9 @@ const ALIASES = {
     "dataentryname", "collectedbyname", "collectedbyassistant", "assistant", "assistantname",
   ],
 } as const;
+
+const SNO_KEYS = ["sno", "srno", "serialno", "serialnumber", "serial", "sr", "no", "number", "#"];
+const SAMPLE_PREFIX = /^\(?sample\b/i;
 
 type Field = keyof typeof ALIASES;
 
@@ -237,20 +243,33 @@ export async function parseVehicleFile(file: File | null | undefined): Promise<P
   }
   if (col.collected_by_or_operator_name < 0) {
     throw new Error(
-      "Missing column: Collected By (the assistant who received the documents). Add a COLLECTED BY column to the header row (see the template)."
+      "Missing column: Name (the assistant who received the documents). Add a NAME column to the header row (see the template)."
     );
   }
-  if (data.length > MAX_IMPORT_ROWS) {
-    throw new Error(`Too many rows (${data.length}). The maximum per import is ${MAX_IMPORT_ROWS}.`);
+  const sno = header.cells.findIndex((h) => SNO_KEYS.includes(key(h)));
+  const filled = data.filter((r) => r.cells.some((c, i) => i !== sno && (c ?? "").trim() !== "")).length;
+  if (filled > MAX_IMPORT_ROWS) {
+    throw new Error(`Too many rows (${filled}). The maximum per import is ${MAX_IMPORT_ROWS}.`);
   }
 
   const cell = (r: RawRow, i: number) => (i >= 0 ? (r.cells[i] ?? "").trim() : "");
+  // S.No column (numbering only): rows holding nothing but a serial number are blank rows.
+  const snoCol = header.cells.findIndex((h) => SNO_KEYS.includes(key(h)));
+  let ignored = 0;
+  let counted = 0;
 
   const valid: ParsedRow[] = [];
   const invalid: ParseResult["invalid"] = [];
   const seen = new Map<string, number>(); // unique key = Jumper No (each Vehicle No is unique)
 
   for (const r of data) {
+    const isBlank = !r.cells.some((c, i) => i !== snoCol && (c ?? "").trim() !== "");
+    const isSample = SAMPLE_PREFIX.test(cell(r, col.jumper_no));
+    if (isBlank || isSample) {
+      ignored++;
+      continue;
+    }
+    counted++;
     const jumper = normaliseField(cell(r, col.jumper_no));
     const district = cell(r, col.district);
     const station = cell(r, col.traffic_station);
@@ -262,7 +281,7 @@ export async function parseVehicleFile(file: File | null | undefined): Promise<P
       continue;
     }
     if (!name) {
-      invalid.push({ line: r.line, message: "Missing Collected By" });
+      invalid.push({ line: r.line, message: "Missing Name" });
       continue;
     }
     if ([jumper, district, station, name].some((v) => v.length > MAX_FIELD_LENGTH)) {
@@ -296,10 +315,6 @@ export async function parseVehicleFile(file: File | null | undefined): Promise<P
     });
   }
 
-  return { valid, invalid, totalRows: data.length };
+  return { valid, invalid, totalRows: counted, ignored };
 }
 
-export const TEMPLATE_CSV =
-  "Vehicle No,Documents Original Submitted,Date of Entry,District,Traffic Station,Collected By\r\n" +
-  'LEA-1234,"CNIC, Original Registration Book",17/11/2026,Lahore,Model Town,Ali Raza\r\n' +
-  "LEB-5678,CNIC,17/11/2026,Kasur,City Station,Usman Khan\r\n";

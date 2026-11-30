@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import Modal from "./Modal";
-import { parseVehicleFile, TEMPLATE_CSV, type ParseResult } from "@/lib/import/parse";
-import { downloadBlob } from "@/lib/export/download";
+import { parseVehicleFile, type ParseResult } from "@/lib/import/parse";
+import { downloadTemplateXlsx, downloadTemplateCsv } from "@/lib/import/template";
 import type { ImportResult, ImportRow } from "@/lib/vehicle-actions";
 
 interface Props {
@@ -77,8 +77,8 @@ export default function ImportModal({ existingJumpers, onImport, onClose }: Prop
           <>
             <p className="text-slate-600">
               Upload an Excel (<b>.xlsx</b>) or <b>.csv</b> file with a header row. Columns:{" "}
-              <b>Vehicle No</b> (required, must be unique), <b>Collected By</b> (required),{" "}
-              <b>Documents Original Submitted</b>, <b>Date of Entry</b>, <b>District</b> and <b>Traffic Station</b>.
+              <b>Vehicle No</b> (required, must be unique), <b>Name</b> (required - the assistant who received the documents),{" "}
+              <b>Documents Original Submitted</b>, <b>Date of Entry</b>, <b>District</b> and <b>Traffic Station</b> (an optional <b>S.No</b> column is ignored).
               Valid rows go to the Working tab; request verification afterwards.
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -92,15 +92,15 @@ export default function ImportModal({ existingJumpers, onImport, onClose }: Prop
               />
               <button
                 type="button"
-                onClick={() =>
-                  downloadBlob(
-                    new Blob([TEMPLATE_CSV], { type: "text/csv;charset=utf-8" }),
-                    "cfx-import-template.csv"
-                  )
-                }
-                className="text-indigo-600 hover:underline"
+                onClick={() => {
+                  downloadTemplateXlsx().catch(() => downloadTemplateCsv());
+                }}
+                className="font-medium text-indigo-600 hover:underline"
               >
-                Download template
+                Download Import Template (.xlsx)
+              </button>
+              <button type="button" onClick={downloadTemplateCsv} className="text-xs text-gray-500 hover:underline">
+                or .csv
               </button>
             </div>
           </>
@@ -114,13 +114,16 @@ export default function ImportModal({ existingJumpers, onImport, onClose }: Prop
             <div className="rounded bg-gray-50 p-3">
               <div className="font-medium">{preview.fileName}</div>
               <div className="mt-1">
-                <span className="font-semibold text-green-700">{preview.valid.length} ready to import</span>
+                <span className="font-semibold text-green-700">{preview.valid.length} rows ready to import</span>
                 {" · "}
                 <span className={preview.invalid.length ? "font-semibold text-red-700" : "text-gray-600"}>
                   {preview.invalid.length} skipped
                 </span>
                 {" · "}
-                {preview.totalRows} data row(s) in file
+                {preview.totalRows} filled row(s) in file
+                {preview.ignored > 0 && (
+                  <span className="text-gray-500"> · {preview.ignored} blank/sample row(s) ignored</span>
+                )}
               </div>
             </div>
 
