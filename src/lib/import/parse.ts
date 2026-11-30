@@ -17,13 +17,84 @@ export interface ParsedRow {
   date_of_entry?: string;
 }
 
+/** One editable row (everything is still text, exactly as typed / read from the file). */
+export interface EntryDraft {
+  /** Row number in the source file / grid (1-based, as the user sees it) */
+  line: number;
+  jumper_no: string;
+  document_status: string;
+  /** YYYY-MM-DD or DD-MM-YYYY as text; empty = today (server default) */
+  date_of_entry: string;
+  district: string;
+  traffic_station: string;
+  /** Assistant / receiver name */
+  name: string;
+}
+
 export interface ParseResult {
-  valid: ParsedRow[];
-  invalid: { line: number; message: string }[];
-  /** Data rows in the file (excluding the header, blank rows and the sample row) */
+  rows: EntryDraft[];
+  /** false when the file has no Name column at all */
+  hasNameColumn: boolean;
+  /** Filled data rows in the file (excluding header, blank rows and the sample row) */
   totalRows: number;
   /** Blank / S.No-only / sample rows that were silently ignored */
   ignored: number;
+}
+
+export interface RowCheck {
+  line: number;
+  /** null = ready to import */
+  error: string | null;
+  /** Present when error is null */
+  row?: ParsedRow;
+}
+
+/** Validates drafts the way the database will: required fields, length, date, duplicates. */
+export function validateDrafts(drafts: EntryDraft[], existing: Set<string>): RowCheck[] {
+  const seen = new Map<string, number>();
+  return drafts.map((d) => {
+    const jumper = normaliseField(d.jumper_no);
+    const district = d.district.trim();
+    const station = d.traffic_station.trim();
+    const name = d.name.trim();
+    const fail = (error: string): RowCheck => ({ line: d.line, error });
+
+    if (!jumper) return fail("Missing Vehicle No");
+    if (!name) return fail("Missing Name");
+    if ([jumper, district, station, name].some((v) => v.length > MAX_FIELD_LENGTH)) {
+      return fail(`A value is longer than ${MAX_FIELD_LENGTH} characters`);
+    }
+    let date: string | undefined;
+    if (d.date_of_entry.trim()) {
+      const parsed = parseDate(d.date_of_entry);
+      if (!parsed) return fail(`Unreadable date "${d.date_of_entry}" (use YYYY-MM-DD or DD-MM-YYYY)`);
+      date = parsed;
+    }
+    if (existing.has(jumper)) return fail(`Vehicle ${jumper} is already in the register`);
+    const first = seen.get(jumper);
+    if (first !== undefined) return fail(`Duplicate vehicle no ${jumper} (first on row ${first})`);
+    seen.set(jumper, d.line);
+    return {
+      line: d.line,
+      error: null,
+      row: {
+        line: d.line,
+        jumper_no: jumper,
+        registration_no: jumper,
+        document_status: d.document_status.trim(),
+        district,
+        traffic_station: station,
+        collected_by_or_operator_name: name,
+        date_of_entry: date,
+      },
+    };
+  });
+}
+
+/** Splits pasted spreadsheet text (tab / newline separated) into a grid of cells. */
+export function parsePasted(text: string): string[][] {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  return lines.map((l) => l.split("\t").map((c) => c.trim()));
 }
 
 interface RawRow {
@@ -80,7 +151,7 @@ function cellToString(v: unknown): string {
 }
 
 /** Accepts YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY and Excel serial numbers. Returns null if unreadable. */
-function parseDate(v: string): string | null {
+export function parseDate(v: string): string | null {
   const s = v.trim();
   if (!s) return null;
   const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -241,27 +312,14 @@ export async function parseVehicleFile(file: File | null | undefined): Promise<P
       "Missing column: Vehicle No. The first row of the file must be a header row with a VEHICLE NO column (see the template)."
     );
   }
-  if (col.collected_by_or_operator_name < 0) {
-    throw new Error(
-      "Missing column: Name (the assistant who received the documents). Add a NAME column to the header row (see the template)."
-    );
-  }
-  const sno = header.cells.findIndex((h) => SNO_KEYS.includes(key(h)));
-  const filled = data.filter((r) => r.cells.some((c, i) => i !== sno && (c ?? "").trim() !== "")).length;
-  if (filled > MAX_IMPORT_ROWS) {
-    throw new Error(`Too many rows (${filled}). The maximum per import is ${MAX_IMPORT_ROWS}.`);
-  }
+  const hasNameColumn = col.collected_by_or_operator_name >= 0;
 
   const cell = (r: RawRow, i: number) => (i >= 0 ? (r.cells[i] ?? "").trim() : "");
   // S.No column (numbering only): rows holding nothing but a serial number are blank rows.
   const snoCol = header.cells.findIndex((h) => SNO_KEYS.includes(key(h)));
+
+  const out: EntryDraft[] = [];
   let ignored = 0;
-  let counted = 0;
-
-  const valid: ParsedRow[] = [];
-  const invalid: ParseResult["invalid"] = [];
-  const seen = new Map<string, number>(); // unique key = Jumper No (each Vehicle No is unique)
-
   for (const r of data) {
     const isBlank = !r.cells.some((c, i) => i !== snoCol && (c ?? "").trim() !== "");
     const isSample = SAMPLE_PREFIX.test(cell(r, col.jumper_no));
@@ -269,52 +327,20 @@ export async function parseVehicleFile(file: File | null | undefined): Promise<P
       ignored++;
       continue;
     }
-    counted++;
-    const jumper = normaliseField(cell(r, col.jumper_no));
-    const district = cell(r, col.district);
-    const station = cell(r, col.traffic_station);
-    const name = cell(r, col.collected_by_or_operator_name);
     const rawDate = cell(r, col.date_of_entry);
-
-    if (!jumper) {
-      invalid.push({ line: r.line, message: "Missing vehicle no" });
-      continue;
-    }
-    if (!name) {
-      invalid.push({ line: r.line, message: "Missing Name" });
-      continue;
-    }
-    if ([jumper, district, station, name].some((v) => v.length > MAX_FIELD_LENGTH)) {
-      invalid.push({ line: r.line, message: `A value is longer than ${MAX_FIELD_LENGTH} characters` });
-      continue;
-    }
-    let date: string | undefined;
-    if (rawDate) {
-      const parsed = parseDate(rawDate);
-      if (!parsed) {
-        invalid.push({ line: r.line, message: `Unreadable date "${rawDate}" (use DD/MM/YYYY)` });
-        continue;
-      }
-      date = parsed;
-    }
-    const first = seen.get(jumper);
-    if (first !== undefined) {
-      invalid.push({ line: r.line, message: `Duplicate vehicle no ${jumper} (first on row ${first})` });
-      continue;
-    }
-    seen.set(jumper, r.line);
-    valid.push({
+    // Normalise readable dates to YYYY-MM-DD; keep unreadable text so the user can fix it in the preview.
+    out.push({
       line: r.line,
-      jumper_no: jumper,
-      registration_no: jumper,
+      jumper_no: cell(r, col.jumper_no),
       document_status: cell(r, col.document_status),
-      district,
-      traffic_station: station,
-      collected_by_or_operator_name: name,
-      date_of_entry: date,
+      date_of_entry: rawDate ? (parseDate(rawDate) ?? rawDate) : "",
+      district: cell(r, col.district),
+      traffic_station: cell(r, col.traffic_station),
+      name: cell(r, col.collected_by_or_operator_name),
     });
   }
-
-  return { valid, invalid, totalRows: counted, ignored };
+  if (out.length > MAX_IMPORT_ROWS) {
+    throw new Error(`Too many rows (${out.length}). The maximum per import is ${MAX_IMPORT_ROWS}.`);
+  }
+  return { rows: out, hasNameColumn, totalRows: out.length, ignored };
 }
-

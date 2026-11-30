@@ -99,7 +99,7 @@ export async function downloadTemplateXlsx(): Promise<void> {
     ["Date of Entry", "Optional", "YYYY-MM-DD or DD-MM-YYYY. Leave blank to use the import date."],
     ["District", "Optional", "e.g. Korangi"],
     ["Traffic Station", "Optional", "e.g. Korangi Traffic Section"],
-    ["Name", "REQUIRED", "Assistant / data entry operator who received the documents."],
+    ["Name", "Recommended", "Assistant / data entry operator who received the documents. If blank (or the column is missing) you can set one name for all rows in the import preview."],
   ];
   lines.forEach((l, i) => {
     const r = ins.getRow(3 + i);
@@ -123,7 +123,7 @@ export async function downloadTemplateXlsx(): Promise<void> {
     "1. Go to the 'Data Entry' sheet and type or paste one vehicle per row, starting at row 2.",
     "2. Keep the header row exactly as it is. Do not rename, move or delete columns.",
     "3. Save the file (.xlsx or .csv) and upload it in CFX Portal > Import. You will see a preview before anything is saved.",
-    "4. Empty rows, rows with only an S.No, and the sample row below are ignored automatically.",
+    "4. Empty rows, rows with only an S.No, and the sample row below are ignored automatically. You can edit or paste rows in the preview before saving.",
     "5. Imported vehicles land in the Working (draft) queue.",
   ];
   tips.forEach((t, i) => {

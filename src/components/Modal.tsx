@@ -10,9 +10,11 @@ interface ModalProps {
   onClose: () => void;
   children: React.ReactNode;
   wide?: boolean;
+  /** Extra-wide dialog for spreadsheet-style grids */
+  full?: boolean;
 }
 
-export default function Modal({ title, subtitle, onClose, children, wide }: ModalProps) {
+export default function Modal({ title, subtitle, onClose, children, wide, full }: ModalProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -35,7 +37,7 @@ export default function Modal({ title, subtitle, onClose, children, wide }: Moda
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 12, scale: 0.98 }}
         transition={{ type: "spring", stiffness: 380, damping: 30 }}
-        className={`w-full ${wide ? "max-w-2xl" : "max-w-lg"} max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/5`}
+        className={`w-full ${full ? "max-w-6xl" : wide ? "max-w-2xl" : "max-w-lg"} max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-2xl ring-1 ring-slate-900/5`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
           <div>

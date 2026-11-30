@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
-  addVehicle,
   deleteVehicle,
   deleteVehicles,
   importVehicles,
@@ -40,6 +39,7 @@ import { suggestionsFor, type SuggestField } from "@/lib/suggestions";
 import { canDelete, canDeleteRow, canEdit, canSend, canVerify, type Profile, type Vehicle, type VehicleInput } from "@/types/database";
 import VehicleGrid from "./VehicleGrid";
 import EntryModal from "./EntryModal";
+import BatchEntryModal from "./BatchEntryModal";
 import ImportModal from "./ImportModal";
 import ConfirmModal from "./ConfirmModal";
 import DailyFiles from "./DailyFiles";
@@ -143,19 +143,6 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
   /** Assistants log into the working queue; inspectors / admins may enter straight into the verification queue. */
   const entryStage = verifier ? "pending" : "draft";
 
-  const handleAdd = async (input: VehicleInput) => {
-    const created = await addVehicle(supabase, input, entryStage);
-    upsertLocal(created);
-    setTab(entryStage);
-    setActiveDate(null);
-    flash(
-      "ok",
-      entryStage === "draft"
-        ? `${created.jumper_no} added to Working. Request verification when ready.`
-        : `${created.jumper_no} added to Pending.`
-    );
-  };
-
   const handleEdit = async (id: number, input: VehicleInput) => {
     try {
       upsertLocal(await updateVehicle(supabase, id, input));
@@ -233,6 +220,24 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
     const moved = await moveAll(supabase, ids, "pending", "passed");
     moved.forEach(upsertLocal);
     flash("ok", `Approved ${moved.length} record${moved.length === 1 ? "" : "s"}. Certificates issued.`);
+  };
+
+  /** New Entry grid: every filled row is inserted in one batch. */
+  const handleBatchAdd = async (rows: ImportRow[]) => {
+    const res = await importVehicles(supabase, rows, entryStage);
+    res.inserted.forEach(upsertLocal);
+    if (res.inserted.length > 0) {
+      const n = res.inserted.length;
+      flash(
+        res.failed.length === 0 ? "ok" : "err",
+        res.failed.length === 0
+          ? `${n} entr${n === 1 ? "y" : "ies"} saved successfully!`
+          : `${n} saved, ${res.failed.length} could not be saved.`
+      );
+      setTab(entryStage);
+      setActiveDate(null);
+    }
+    return res;
   };
 
   const handleImport = async (rows: ImportRow[]) => {
@@ -652,12 +657,12 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
 
       <AnimatePresence>
         {dialog?.kind === "new" && (
-          <EntryModal
+          <BatchEntryModal
             key="new"
-            mode="add"
             defaultName={displayName}
             suggest={suggest}
-            onSubmit={handleAdd}
+            existingJumpers={existingJumpers}
+            onSave={handleBatchAdd}
             onClose={() => setDialog(null)}
           />
         )}
@@ -675,6 +680,8 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         {dialog?.kind === "import" && (
           <ImportModal
             key="import"
+            defaultName={displayName}
+            suggest={suggest}
             existingJumpers={existingJumpers}
             onImport={handleImport}
             onClose={() => setDialog(null)}
