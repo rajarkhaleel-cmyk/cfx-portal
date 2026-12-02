@@ -255,13 +255,16 @@ export function buildCollectionColumns(o: CollectionOptions): ColumnDef<Vehicle,
     }),
     h.accessor("collection_status", {
       header: "Box Status",
-      cell: (c) => (
-        <span
-          className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${BOX_STYLE[c.getValue()]}`}
-        >
-          {COLLECTION_LABEL[c.getValue() as Vehicle["collection_status"]]}
-        </span>
-      ),
+      cell: (c) => {
+        const st: Vehicle["collection_status"] = c.row.original.collection_status;
+        return (
+          <span
+            className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${BOX_STYLE[st]}`}
+          >
+            {COLLECTION_LABEL[st]}
+          </span>
+        );
+      },
     }),
     h.accessor("box_placed_at", { header: "Placed in Box", cell: (c) => <span className="text-xs">{fmtStamp(c.getValue())}</span> }),
     h.accessor("collected_by_name", { header: "Collection Person", cell: (c) => dash(c.getValue()) }),
