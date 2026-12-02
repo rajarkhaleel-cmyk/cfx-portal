@@ -14,7 +14,9 @@ function payload(i: VehicleInput) {
     document_status: clean(i.document_status).replace(/[,;\s]+$/, ""),
     district: clean(i.district) || null,
     traffic_station: clean(i.traffic_station) || null,
-    collected_by_or_operator_name: clean(i.collected_by_or_operator_name),
+    // "Collection Person": optional free text, blank by default; never the logged-in user.
+    // (the form field keeps its old key name, the value is stored in collected_by_name)
+    collected_by_name: clean(i.collected_by_or_operator_name) || null,
     ...(i.date_of_entry ? { date_of_entry: i.date_of_entry } : {}),
   };
 }
@@ -60,6 +62,19 @@ export async function updateVehicle(
     throw new ActionError("You are not authorised to edit this record.");
   }
   return data[0] as Vehicle;
+}
+
+/** Any signed-in role: set / clear the Collection Person of a record (blank clears it). */
+export async function setCollectionPerson(
+  supabase: SupabaseClient,
+  id: number,
+  name: string
+): Promise<Vehicle> {
+  const { data, error } = await supabase.rpc("set_collection_person", { p_id: id, p_name: name });
+  if (error) throw explain(error);
+  const row = (data as Vehicle[] | null)?.[0];
+  if (!row) throw new ActionError("Collection Person cannot be blank once the certificate is collected.");
+  return row;
 }
 
 export async function deleteVehicle(supabase: SupabaseClient, id: number): Promise<void> {

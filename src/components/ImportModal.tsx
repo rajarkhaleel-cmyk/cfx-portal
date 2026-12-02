@@ -45,7 +45,7 @@ export default function ImportModal({ defaultName, suggest, visitCounts, onImpor
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [nameAll, setNameAll] = useState(defaultName);
+  const [nameAll, setNameAll] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [result, setResult] = useState<{ inserted: number; failed: ImportResult["failed"] } | null>(
     null
@@ -69,21 +69,10 @@ export default function ImportModal({ defaultName, suggest, visitCounts, onImpor
     setBusy(true);
     try {
       const parsed = await parseVehicleFile(file);
-      const fallback = defaultName.trim();
-      const blanks = parsed.rows.filter((r) => !r.name.trim()).length;
-      let nameNote: string | null = null;
-      let drafts = parsed.rows;
-      if (blanks > 0 && fallback) {
-        drafts = parsed.rows.map((r) => (r.name.trim() ? r : { ...r, name: fallback }));
-        nameNote = parsed.hasNameColumn
-          ? `${blanks} row${blanks === 1 ? " had" : "s had"} no Name, so "${fallback}" was filled in. Change it below if the documents were received by someone else.`
-          : `The file has no Name column, so "${fallback}" was filled in for all ${blanks} rows. Change it below if the documents were received by someone else.`;
-      } else if (blanks > 0) {
-        nameNote = parsed.hasNameColumn
-          ? "Some rows have no Name. Enter the assistant's name below and apply it to all rows."
-          : "The file has no Name column. Enter the assistant's name below and apply it to all rows.";
-      }
-      setNameAll(fallback);
+      // Name is optional: blank cells stay blank - nothing is filled in from the logged-in user.
+      const drafts = parsed.rows;
+      const nameNote: string | null = null;
+      setNameAll("");
       setShown(PAGE);
       setPreview({ fileName: file.name, rows: drafts, ignored: parsed.ignored, nameNote });
     } catch (err) {
@@ -150,7 +139,7 @@ export default function ImportModal({ defaultName, suggest, visitCounts, onImpor
     });
   };
 
-  const hasNameIssue = rows.some((r) => !r.name.trim());
+  const hasNameIssue = false;
 
   return (
     <Modal title="Import vehicles from file" onClose={onClose} full>
@@ -164,7 +153,7 @@ export default function ImportModal({ defaultName, suggest, visitCounts, onImpor
           <p className="text-slate-600">
             Upload an Excel (<b>.xlsx</b>) or <b>.csv</b> file with a header row. Columns: <b>Vehicle No</b> (required;
             repeat plates are allowed and counted as 2nd, 3rd ... visits), <b>Documents Original Submitted</b>, <b>Date of Entry</b>, <b>District</b>,{" "}
-            <b>Traffic Station</b> and <b>Name</b> (the assistant who received the documents; an optional{" "}
+            <b>Traffic Station</b> and <b>Name</b> (optional - the person who collected the certificate; leave blank if nobody has; an optional{" "}
             <b>S.No</b> column is ignored). No Name column? No problem - you can set it once for all rows in the
             preview, edit any cell, or paste rows straight from Excel.
           </p>
@@ -223,7 +212,7 @@ export default function ImportModal({ defaultName, suggest, visitCounts, onImpor
             >
               {preview.nameNote && <p className="mb-2 text-xs text-amber-800">{preview.nameNote}</p>}
               <label className="mb-1 block text-xs font-semibold text-slate-700">
-                Assistant / Receiver Name (Apply to All Imported Rows)
+                Collection Person - optional (Apply to All Imported Rows)
               </label>
               <div className="flex flex-wrap gap-2">
                 <input

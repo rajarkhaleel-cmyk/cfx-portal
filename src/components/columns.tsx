@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
 import { BadgeCheck, Download, FileText, PackageCheck, PackageOpen, Pencil, RotateCcw, Send, Trash2, Undo2, Archive } from "lucide-react";
 import { COLLECTION_LABEL, STATUS_LABEL, type Vehicle } from "@/types/database";
@@ -20,9 +21,14 @@ interface Options {
   onEdit: (v: Vehicle) => void;
   onDelete: (v: Vehicle) => void;
   onExport: (v: Vehicle, format: ExportFormat) => void;
+  /** Save the Collection Person typed into a cell (blank clears it) */
+  onSetPerson: (v: Vehicle, name: string) => Promise<void>;
+  personSuggestions: string[];
 }
 
 interface CollectionOptions {
+  onSetPerson: (v: Vehicle, name: string) => Promise<void>;
+  personSuggestions: string[];
   busyId: number | null;
   /** inspector / admin: may undo collection steps */
   canUndo: boolean;
@@ -54,6 +60,61 @@ function StatusBadge({ v }: { v: Vehicle }) {
     <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${STATUS_STYLE[v.status]}`}>
       {STATUS_LABEL[v.status]}
     </span>
+  );
+}
+
+/** Click-to-edit Collection Person: optional free text with history suggestions, saved on Enter / blur. */
+function PersonCell({ v, o }: { v: Vehicle; o: Pick<Options, "onSetPerson" | "personSuggestions"> }) {
+  const [val, setVal] = useState<string | null>(null); // null = not editing
+  const [busy, setBusy] = useState(false);
+  const listId = "dl-collection-person";
+  async function commit() {
+    if (val === null) return;
+    const next = val.trim();
+    setVal(null);
+    if (next === (v.collected_by_name ?? "")) return;
+    setBusy(true);
+    try {
+      await o.onSetPerson(v, next);
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (val === null) {
+    return (
+      <button
+        type="button"
+        title="Click to edit Collection Person"
+        disabled={busy}
+        onClick={() => setVal(v.collected_by_name ?? "")}
+        className="min-w-[7rem] rounded-md px-1.5 py-0.5 text-left hover:bg-slate-100 focus-visible:bg-slate-100"
+      >
+        {v.collected_by_name || <span className="text-slate-300">— add —</span>}
+      </button>
+    );
+  }
+  return (
+    <>
+      <input
+        autoFocus
+        list={listId}
+        value={val}
+        maxLength={80}
+        onChange={(e) => setVal(e.target.value)}
+        onBlur={() => void commit()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") void commit();
+          if (e.key === "Escape") setVal(null);
+        }}
+        placeholder="Who collected it?"
+        className="w-40 rounded-md border border-indigo-300 bg-white px-2 py-1 text-sm outline-none focus:ring-2 focus:ring-indigo-100"
+      />
+      <datalist id={listId}>
+        {o.personSuggestions.slice(0, 60).map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+    </>
   );
 }
 
@@ -119,9 +180,9 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
     h.accessor("date_of_entry", { header: "Date of Entry", cell: (c) => fmtDate(c.getValue()) }),
     h.accessor("district", { header: "District", cell: (c) => dash(c.getValue()) }),
     h.accessor("traffic_station", { header: "Traffic Station", cell: (c) => dash(c.getValue()) }),
-    h.accessor("collected_by_or_operator_name", {
-      header: "Collected By",
-      cell: (c) => dash(c.getValue()),
+    h.accessor("collected_by_name", {
+      header: "Collection Person",
+      cell: (c) => <PersonCell v={c.row.original} o={o} />,
     }),
   ];
 
@@ -267,7 +328,7 @@ export function buildCollectionColumns(o: CollectionOptions): ColumnDef<Vehicle,
       },
     }),
     h.accessor("box_placed_at", { header: "Placed in Box", cell: (c) => <span className="text-xs">{fmtStamp(c.getValue())}</span> }),
-    h.accessor("collected_by_name", { header: "Collection Person", cell: (c) => dash(c.getValue()) }),
+    h.accessor("collected_by_name", { header: "Collection Person", cell: (c) => <PersonCell v={c.row.original} o={o} /> }),
     h.accessor("collected_at", {
       header: "Collection Out Date",
       cell: (c) => <span className="text-xs">{fmtStamp(c.getValue())}</span>,

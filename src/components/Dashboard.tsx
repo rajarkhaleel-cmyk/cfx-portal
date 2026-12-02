@@ -32,6 +32,7 @@ import {
   importVehicles,
   moveAll,
   sendForVerification,
+  setCollectionPerson,
   updateVehicle,
   setVerification,
   type CollectionAction,
@@ -160,6 +161,14 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
     } catch (err) {
       await refresh();
       throw err;
+    }
+  };
+
+  const handleSetPerson = async (v: Vehicle, name: string) => {
+    try {
+      upsertLocal(await setCollectionPerson(supabase, v.id, name));
+    } catch (err) {
+      flash("err", err instanceof Error ? err.message : "Could not save Collection Person.");
     }
   };
 
@@ -336,7 +345,6 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             v.registration_no,
             v.district,
             v.traffic_station,
-            v.collected_by_or_operator_name,
             v.certificate_no,
             v.verified_by_name,
             v.document_status,
@@ -386,6 +394,8 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             onCollect: (v) => setDialog({ kind: "collect", vehicles: [v] }),
             onReturn: (v) => void runCollection(v, "return_to_box"),
             onReset: (v) => void runCollection(v, "reset"),
+            onSetPerson: handleSetPerson,
+            personSuggestions: suggest.collected_by_name,
           })
         : buildColumns(tab, {
         canEdit: (v) => canEdit(v, profile.id, profile.role),
@@ -399,9 +409,11 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         onEdit: (v) => setDialog({ kind: "edit", vehicle: v }),
         onDelete: (v) => setDialog({ kind: "delete", vehicle: v }),
         onExport: handleExportRecord,
+        onSetPerson: handleSetPerson,
+        personSuggestions: suggest.collected_by_name,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tab, verifier, busyId, profile.id, profile.role]
+    [tab, verifier, busyId, profile.id, profile.role, suggest]
   );
 
   const stats = [
@@ -763,7 +775,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         {dialog?.kind === "new" && (
           <BatchEntryModal
             key="new"
-            defaultName={displayName}
+            defaultName=""
             suggest={suggest}
             visitCounts={vCounts}
             onSave={handleBatchAdd}
@@ -775,7 +787,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             key="edit"
             mode="edit"
             initial={dialog.vehicle}
-            defaultName={displayName}
+            defaultName=""
             suggest={suggest}
             onSubmit={(input) => handleEdit(dialog.vehicle.id, input)}
             onClose={() => setDialog(null)}
@@ -793,7 +805,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         {dialog?.kind === "import" && (
           <ImportModal
             key="import"
-            defaultName={displayName}
+            defaultName=""
             suggest={suggest}
             visitCounts={vCounts}
             onImport={handleImport}

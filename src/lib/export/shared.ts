@@ -106,7 +106,7 @@ export function certificateRows(v: Vehicle): [string, string][] {
     ["Date of Entry", fmtDate(v.date_of_entry)],
     ["District", v.district ?? "—"],
     ["Traffic Station", v.traffic_station ?? "—"],
-    ["Collected By", v.collected_by_or_operator_name || "—"],
+    ["Collection Person", v.collected_by_name || "—"],
     ["Date of Verification", fmtLong(issued)],
     ["Valid Until", fmtLong(expiry)],
   ];

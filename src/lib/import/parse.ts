@@ -62,7 +62,6 @@ export function validateDrafts(drafts: EntryDraft[]): RowCheck[] {
     const fail = (error: string): RowCheck => ({ line: d.line, error });
 
     if (!jumper) return fail("Missing Vehicle No");
-    if (!name) return fail("Missing Name");
     if ([jumper, district, station, name].some((v) => v.length > MAX_FIELD_LENGTH)) {
       return fail(`A value is longer than ${MAX_FIELD_LENGTH} characters`);
     }

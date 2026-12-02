@@ -25,7 +25,7 @@ export default function EntryModal({ mode, initial, defaultName, suggest, onSubm
   const [docs, setDocs] = useState(initial?.document_status ?? "");
   const [district, setDistrict] = useState(initial?.district ?? "");
   const [station, setStation] = useState(initial?.traffic_station ?? "");
-  const [name, setName] = useState(initial?.collected_by_or_operator_name ?? defaultName);
+  const [name, setName] = useState(initial?.collected_by_name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
@@ -34,10 +34,6 @@ export default function EntryModal({ mode, initial, defaultName, suggest, onSubm
   async function save(another: boolean) {
     if (!jumper.trim()) {
       setError("Vehicle No is required.");
-      return;
-    }
-    if (!name.trim()) {
-      setError("Collected By is required.");
       return;
     }
     setBusy(true);
@@ -125,13 +121,12 @@ export default function EntryModal({ mode, initial, defaultName, suggest, onSubm
           />
           <div className="sm:col-span-2">
             <SuggestInput
-              label="Collected By (assistant who received the documents)"
+              label="Collection Person (optional - who collected the certificate)"
               value={name}
               onChange={setName}
               suggestions={suggest.collected_by_or_operator_name}
-              placeholder="Assistant name"
+              placeholder="Leave blank until someone collects it"
               maxLength={80}
-              required
             />
           </div>
         </div>

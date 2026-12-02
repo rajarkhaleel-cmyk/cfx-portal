@@ -56,7 +56,7 @@ export default function BatchEntryModal({ defaultName, suggest, visitCounts, onS
     date_of_entry: todayIso(),
     district: "",
     traffic_station: "",
-    name: defaultName,
+    name: "",
   });
 
   const [rows, setRows] = useState<Row[]>(() => Array.from({ length: START_ROWS }, blank));
@@ -64,7 +64,7 @@ export default function BatchEntryModal({ defaultName, suggest, visitCounts, onS
     date_of_entry: todayIso(),
     district: "",
     traffic_station: "",
-    name: defaultName,
+    name: "",
   });
   const [errors, setErrors] = useState<Record<number, string>>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -279,7 +279,7 @@ export default function BatchEntryModal({ defaultName, suggest, visitCounts, onS
           <div className="flex flex-wrap gap-3">
             {sharedField("district", "District", "e.g. Korangi", "dl-district", suggest.district)}
             {sharedField("traffic_station", "Traffic Station", "e.g. Korangi Traffic Section", "dl-station")}
-            {sharedField("name", "Name (assistant)", "Assistant name", "dl-name")}
+            {sharedField("name", "Collection Person (optional)", "Collection person", "dl-name")}
             {sharedField("date_of_entry", "Date of Entry", "")}
           </div>
         </div>
@@ -309,7 +309,7 @@ export default function BatchEntryModal({ defaultName, suggest, visitCounts, onS
                   <FillBtn col="traffic_station" />
                 </th>
                 <th className="px-2 py-2">
-                  Name *
+                  Collection Person
                   <FillBtn col="name" />
                 </th>
                 <th className="w-8" />

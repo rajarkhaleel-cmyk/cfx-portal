@@ -17,7 +17,7 @@ export default function Certificate({ vehicle }: { vehicle: Vehicle }) {
     ["Date of Entry", fmt(new Date(`${vehicle.date_of_entry}T00:00:00`))],
     ["District", vehicle.district ?? "—"],
     ["Traffic Station", vehicle.traffic_station ?? "—"],
-    ["Collected By", vehicle.collected_by_or_operator_name || "—"],
+    ["Collection Person", vehicle.collected_by_name || "—"],
     ["Date of Verification", fmt(issued)],
     ["Valid Until", fmt(expiry)],
   ];

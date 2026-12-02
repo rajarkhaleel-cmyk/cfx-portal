@@ -35,7 +35,7 @@ export function templateCsv(): string {
   return (
     TEMPLATE_HEADERS.join(",") +
     "\r\n" +
-    `,${SAMPLE_MARKER}-ABC-123,"CNIC, Original Registration Book, Fitness Form",${isoToday()},Korangi,Korangi Traffic Section,Your Name\r\n`
+    `,${SAMPLE_MARKER}-ABC-123,"CNIC, Original Registration Book, Fitness Form",${isoToday()},Korangi,Korangi Traffic Section,\r\n`
   );
 }
 
@@ -99,7 +99,7 @@ export async function downloadTemplateXlsx(): Promise<void> {
     ["Date of Entry", "Optional", "YYYY-MM-DD or DD-MM-YYYY. Leave blank to use the import date."],
     ["District", "Optional", "e.g. Korangi"],
     ["Traffic Station", "Optional", "e.g. Korangi Traffic Section"],
-    ["Name", "Recommended", "Assistant / data entry operator who received the documents. If blank (or the column is missing) you can set one name for all rows in the import preview."],
+    ["Name", "Optional", "Collection Person: the person who collected the certificate. Leave blank if nobody has collected it yet - it can be filled in later in the table."],
   ];
   lines.forEach((l, i) => {
     const r = ins.getRow(3 + i);
@@ -150,7 +150,7 @@ export async function downloadTemplateXlsx(): Promise<void> {
   sr.getCell(4).numFmt = "yyyy-mm-dd";
   sr.getCell(5).value = "Korangi";
   sr.getCell(6).value = "Korangi Traffic Section";
-  sr.getCell(7).value = "Your Name";
+  sr.getCell(7).value = "";
   sr.eachCell((c: { fill: unknown; font: unknown }) => {
     c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFEF3C7" } };
     c.font = { italic: true, color: { argb: "FF92400E" } };

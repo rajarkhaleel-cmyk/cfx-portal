@@ -25,7 +25,7 @@ export function suggestionsFor(vehicles: Vehicle[], field: SuggestField): string
   };
 
   for (const v of vehicles) {
-    const raw = v[field];
+    const raw = field === "collected_by_or_operator_name" ? v.collected_by_name : v[field];
     const val = typeof raw === "string" ? raw.trim() : "";
     if (!val) continue;
     bump(val, v.id);
