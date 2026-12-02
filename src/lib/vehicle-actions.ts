@@ -73,7 +73,7 @@ export async function setCollectionPerson(
   const { data, error } = await supabase.rpc("set_collection_person", { p_id: id, p_name: name });
   if (error) throw explain(error);
   const row = (data as Vehicle[] | null)?.[0];
-  if (!row) throw new ActionError("Collection Person cannot be blank once the certificate is collected.");
+  if (!row) throw new ActionError("Could not update Collection Person.");
   return row;
 }
 

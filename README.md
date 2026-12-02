@@ -10,7 +10,7 @@ Stack: Next.js 15 (App Router, TypeScript), Tailwind, TanStack Table, framer-mot
 3. Inspector or Admin clicks **Approve** (one click) or **Approve all**; a certificate number is issued and the record moves to **Verified**. *Unverify* returns it to Pending.
 4. **Daily Files**: every record is filed under the date it was logged (`YYYY-MM-DD`). Today's folder is active, earlier days are archived; open a day to see its records.
 
-Every record carries **Collected By** (mandatory: the assistant who received the documents).
+Every record has an optional **Collection Person** (who collected the certificate; blank by default, editable at any time in the table). "Collected By" and "Collection Person" are the same field.
 
 ## Vehicle No
 
@@ -18,7 +18,7 @@ Every record carries **Collected By** (mandatory: the assistant who received the
 
 ## Columns
 
-S.No (auto) · Vehicle No · Documents Original Submitted (free text, with suggestions) · Date of Entry (auto) · District · Traffic Station · Collected By · Status.
+S.No (auto) · Vehicle No · Documents Original Submitted (free text, with suggestions) · Date of Entry (auto) · District · Traffic Station · Collection Person · Status.
 
 ## Roles (username + password, no email OTP)
 
@@ -32,7 +32,7 @@ S.No (auto) · Vehicle No · Documents Original Submitted (free text, with sugge
 
 ## Import / export
 
-- **Import** `.xlsx` / `.csv` with a header row. Required columns: **Vehicle No** (unique), **Collected By**. Optional: Documents Original Submitted, Date of Entry (DD/MM/YYYY), District, Traffic Station. Imported rows land in Working. "Download template" gives a sample.
+- **Import** `.xlsx` / `.csv` with a header row. Required column: **Vehicle No**. Optional: Name (Collection Person), Documents Original Submitted, Date of Entry (DD/MM/YYYY), District, Traffic Station. Imported rows land in Working. "Download template" gives a sample.
 - **Export** (Excel, Word, PDF): *Export all*, *Verified only*, *Non-verified only*; every row also has its own PDF / Excel / Word download (verified rows download the certificate).
 
 ## Database setup

@@ -25,7 +25,7 @@ export interface Vehicle {
   date_of_entry: string;
   district: string | null;
   traffic_station: string | null;
-  /** Collected By – the assistant who received and processed the documents */
+  /** Legacy column, no longer used (always blank). Use collected_by_name (Collection Person). */
   collected_by_or_operator_name: string;
   status: VehicleStatus;
   certificate_no: string | null;
@@ -85,7 +85,7 @@ export interface VehicleInput {
   document_status: string;
   district: string;
   traffic_station: string;
-  /** Collected By (mandatory) */
+  /** Collection Person (optional; stored in collected_by_name) */
   collected_by_or_operator_name: string;
   /** Optional (imports only) – YYYY-MM-DD */
   date_of_entry?: string;

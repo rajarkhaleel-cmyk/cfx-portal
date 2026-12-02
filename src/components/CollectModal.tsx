@@ -22,10 +22,6 @@ export default function CollectModal({ plates, suggestions, onSubmit, onClose }:
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) {
-      setError("Enter the name of the person who collected the document.");
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
@@ -49,13 +45,12 @@ export default function CollectModal({ plates, suggestions, onSubmit, onClose }:
           {plates.length > 8 ? ` and ${plates.length - 8} more` : ""}
         </p>
         <SuggestInput
-          label="Collection Person (who collected it)"
+          label="Collection Person (optional - can be added or changed later)"
           value={name}
           onChange={setName}
           suggestions={suggestions}
           placeholder="Name of the person"
           maxLength={80}
-          required
           autoFocus
         />
         {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
