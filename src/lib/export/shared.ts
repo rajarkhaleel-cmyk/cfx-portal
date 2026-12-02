@@ -68,7 +68,6 @@ export function exportColumns(tab?: ExportTab): ExportColumn[] {
       { header: "Vehicle No", width: 18, get: (v) => v.jumper_no },
       { header: "Visit", width: 18, get: visitText },
       { header: "Entry Date", width: 15, get: (v) => fmtDate(v.date_of_entry) },
-      { header: "Certificate No", width: 20, get: (v) => v.certificate_no ?? "" },
       { header: "Box Status", width: 24, get: boxText },
       { header: "Placed in Box", width: 22, get: (v) => stamp(v.box_placed_at) },
       { header: "Collection Person", width: 24, get: (v) => v.collected_by_name ?? "" },
@@ -84,12 +83,8 @@ export function exportColumns(tab?: ExportTab): ExportColumn[] {
     { header: "Date of Entry", width: 15, get: (v) => fmtDate(v.date_of_entry) },
     { header: "District", width: 18, get: (v) => v.district ?? "" },
     { header: "Traffic Station", width: 22, get: (v) => v.traffic_station ?? "" },
-    { header: "Collected By", width: 22, get: (v) => v.collected_by_or_operator_name },
     { header: "Verification Status", width: 22, get: statusText },
-    { header: "Certificate No", width: 20, get: (v) => v.certificate_no ?? "" },
-    { header: "Verified By", width: 22, get: (v) => v.verified_by_name ?? "" },
     { header: "Verified On", width: 15, get: (v) => fmtDate(v.verified_at) },
-    { header: "Collection Box", width: 24, get: boxText },
     { header: "Collection Person", width: 22, get: (v) => v.collected_by_name ?? "" },
     { header: "Collection Out Date", width: 22, get: (v) => stamp(v.collected_at) },
   ];
@@ -127,10 +122,8 @@ export function recordRows(v: Vehicle): [string, string][] {
     ["Date of Entry", fmtDate(v.date_of_entry)],
     ["District", v.district ?? ""],
     ["Traffic Station", v.traffic_station ?? ""],
-    ["Collected By", v.collected_by_or_operator_name],
     ["Verification Status", statusText(v)],
   ];
-  if (v.verified_by_name) rows.push(["Verified By", v.verified_by_name]);
   if (v.verified_at) rows.push(["Verified On", fmtDate(v.verified_at)]);
   return rows;
 }
