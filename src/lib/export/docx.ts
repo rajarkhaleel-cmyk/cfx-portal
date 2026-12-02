@@ -79,7 +79,8 @@ async function save(doc: Document, filename: string): Promise<void> {
 export async function exportListDocx(
   tab: ExportTab,
   rows: Vehicle[],
-  filename: string
+  filename: string,
+  info?: string[]
 ): Promise<void> {
   const cols = exportColumns(tab);
 
@@ -116,7 +117,7 @@ export async function exportListDocx(
             spacing: { after: 200 },
             children: [
               new TextRun({
-                text: `Generated ${new Date().toLocaleString("en-GB")} | ${rows.length} record(s)`,
+                text: `Generated ${new Date().toLocaleString("en-GB")} | ${rows.length} record(s)${info && info.length ? " | " + info.join(" | ") : ""}`,
                 size: 18,
                 color: "666666",
               }),

@@ -49,9 +49,11 @@ export interface RowCheck {
   row?: ParsedRow;
 }
 
-/** Validates drafts the way the database will: required fields, length, date, duplicates. */
-export function validateDrafts(drafts: EntryDraft[], existing: Set<string>): RowCheck[] {
-  const seen = new Map<string, number>();
+/**
+ * Validates drafts the way the database will: required fields, length, date.
+ * Repeat Vehicle Nos are allowed: every arrival is its own entry (1st, 2nd, 3rd ... visit).
+ */
+export function validateDrafts(drafts: EntryDraft[]): RowCheck[] {
   return drafts.map((d) => {
     const jumper = normaliseField(d.jumper_no);
     const district = d.district.trim();
@@ -70,10 +72,6 @@ export function validateDrafts(drafts: EntryDraft[], existing: Set<string>): Row
       if (!parsed) return fail(`Unreadable date "${d.date_of_entry}" (use YYYY-MM-DD or DD-MM-YYYY)`);
       date = parsed;
     }
-    if (existing.has(jumper)) return fail(`Vehicle ${jumper} is already in the register`);
-    const first = seen.get(jumper);
-    if (first !== undefined) return fail(`Duplicate vehicle no ${jumper} (first on row ${first})`);
-    seen.set(jumper, d.line);
     return {
       line: d.line,
       error: null,

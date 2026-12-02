@@ -34,6 +34,49 @@ export interface Vehicle {
   verified_by: string | null;
   verified_by_name: string | null;
   verified_at: string | null;
+  /** Arrival counter for this Vehicle No: 1 = 1st time, 2 = 2nd time ... (system-managed) */
+  visit_no: number;
+  /** Collection box: empty (awaiting placement) -> in_box -> collected (out of the box) */
+  collection_status: CollectionStatus;
+  box_placed_at: string | null;
+  box_placed_by_name: string | null;
+  /** Who collected the document / certificate after final issuance (free text) */
+  collected_by_name: string | null;
+  /** Collection Out Date (timestamp) */
+  collected_at: string | null;
+  collection_recorded_by_name: string | null;
+}
+
+export type CollectionStatus = "empty" | "in_box" | "collected";
+
+export const COLLECTION_LABEL: Record<CollectionStatus, string> = {
+  empty: "Empty Box / Empty File",
+  in_box: "In Collection Box",
+  collected: "Collected (Out of Box)",
+};
+
+export type ExportScopeKey = "all" | "verified" | "pending" | "collection";
+export type ExportPreset = "today" | "tomorrow" | "all" | "from_date" | "date_range";
+export type ExportBasis = "entry" | "verified" | "collected";
+
+/** A saved export (Schedule Time Table row). */
+export interface ExportSchedule {
+  id: number;
+  name: string;
+  scope: ExportScopeKey;
+  preset: ExportPreset;
+  basis: ExportBasis;
+  from_date: string | null;
+  to_date: string | null;
+  /** HH:MM:SS */
+  from_time: string | null;
+  to_time: string | null;
+  format: "xlsx" | "docx" | "pdf";
+  run_at: string;
+  status: "scheduled" | "done" | "cancelled";
+  last_run_at: string | null;
+  created_by_name: string | null;
+  created_at: string;
 }
 
 export interface VehicleInput {

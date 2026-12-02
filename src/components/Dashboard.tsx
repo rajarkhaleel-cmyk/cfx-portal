@@ -9,6 +9,7 @@ import {
   BadgeCheck,
   CheckCheck,
   FolderArchive,
+  PackageCheck,
   Send,
   CalendarPlus,
   ClipboardList,
@@ -27,15 +28,18 @@ import { createClient } from "@/lib/supabase/client";
 import {
   deleteVehicle,
   deleteVehicles,
+  collectionUpdate,
   importVehicles,
   moveAll,
   sendForVerification,
   updateVehicle,
   setVerification,
+  type CollectionAction,
   type ImportRow,
 } from "@/lib/vehicle-actions";
-import { exportList, exportRecord, type ExportFormat } from "@/lib/export";
+import { exportRecord, type ExportFormat } from "@/lib/export";
 import { suggestionsFor, type SuggestField } from "@/lib/suggestions";
+import { visitCounts } from "@/lib/visits";
 import { canDelete, canDeleteRow, canEdit, canSend, canVerify, type Profile, type Vehicle, type VehicleInput } from "@/types/database";
 import VehicleGrid from "./VehicleGrid";
 import EntryModal from "./EntryModal";
@@ -43,9 +47,10 @@ import BatchEntryModal from "./BatchEntryModal";
 import ImportModal from "./ImportModal";
 import ConfirmModal from "./ConfirmModal";
 import DailyFiles from "./DailyFiles";
-import ExportMenu, { type ExportScope } from "./ExportMenu";
+import ExportDialog from "./ExportDialog";
 import AnimatedNumber from "./AnimatedNumber";
-import { buildColumns, type TabKey } from "./columns";
+import { buildColumns, buildCollectionColumns, type TabKey } from "./columns";
+import CollectModal from "./CollectModal";
 
 interface Props {
   profile: Profile;
@@ -56,6 +61,7 @@ const TAB_LABELS: Record<TabKey, string> = {
   draft: "Working",
   pending: "Pending",
   passed: "Verified",
+  collection: "Collection Box",
   daily: "Daily Files",
 };
 
@@ -63,6 +69,7 @@ const EMPTY_TEXT: Record<TabKey, string> = {
   draft: "Nothing in Working. Add a new entry or import a file.",
   pending: "Nothing is pending verification.",
   passed: "No records have been verified yet.",
+  collection: "No verified records in this box state yet.",
   daily: "No records for this day.",
 };
 
@@ -70,6 +77,7 @@ const TAB_ICON: Record<TabKey, typeof Truck> = {
   draft: ClipboardList,
   pending: Truck,
   passed: BadgeCheck,
+  collection: PackageCheck,
   daily: FolderArchive,
 };
 
@@ -79,6 +87,7 @@ type Dialog =
   | { kind: "delete"; vehicle: Vehicle }
   | { kind: "verify"; vehicle: Vehicle; to: boolean }
   | { kind: "import" }
+  | { kind: "collect"; vehicles: Vehicle[] }
   | { kind: "deleteAll" }
   | { kind: "approveAll" }
   | { kind: "sendAll" }
@@ -99,6 +108,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState("");
   const [drawer, setDrawer] = useState(false);
+  const [collFilter, setCollFilter] = useState<"all" | "empty" | "in_box" | "collected">("all");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -240,6 +250,36 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
     return res;
   };
 
+  /** Collection box steps (place / collect / undo) for one or many verified records. */
+  const handleCollection = async (vs: Vehicle[], action: CollectionAction, collector?: string) => {
+    const updated = await collectionUpdate(supabase, vs.map((v) => v.id), action, collector);
+    updated.forEach(upsertLocal);
+    const n = updated.length;
+    const noun = `${n} record${n === 1 ? "" : "s"}`;
+    flash(
+      "ok",
+      action === "place"
+        ? `${noun} placed in the Collection Box.`
+        : action === "collect"
+          ? `${noun} collected by ${collector}. Out of the box.`
+          : action === "return_to_box"
+            ? `${noun} returned to the Collection Box.`
+            : `${noun} reset to Empty Box.`
+    );
+  };
+
+  const runCollection = async (v: Vehicle, action: CollectionAction) => {
+    setBusyId(v.id);
+    try {
+      await handleCollection([v], action);
+    } catch (err) {
+      await refresh();
+      flash("err", err instanceof Error ? err.message : "Could not update the collection box");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleImport = async (rows: ImportRow[]) => {
     const res = await importVehicles(supabase, rows, entryStage);
     res.inserted.forEach(upsertLocal);
@@ -252,20 +292,6 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
       setActiveDate(null);
     }
     return res;
-  };
-
-  const handleExportList = async (scope: ExportScope, format: ExportFormat) => {
-    try {
-      const sorted = [...vehicles].sort((a, b) => a.id - b.id);
-      const tab = scope === "verified" ? "passed" : scope === "pending" ? "pending" : "all";
-      // "pending" scope = everything not yet verified (working + pending)
-      const subset = sorted.filter((v) =>
-        tab === "all" ? true : tab === "passed" ? v.status === "passed" : v.status !== "passed"
-      );
-      await exportList(format, tab, subset);
-    } catch (err) {
-      flash("err", err instanceof Error ? err.message : "Export failed");
-    }
   };
 
   const handleExportRecord = async (v: Vehicle, format: ExportFormat) => {
@@ -290,6 +316,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
       draft: vehicles.filter((v) => v.status === "draft").length,
       pending: vehicles.filter((v) => v.status === "pending").length,
       passed: vehicles.filter((v) => v.status === "passed").length,
+      awaiting: vehicles.filter((v) => v.status === "passed" && v.collection_status !== "collected").length,
       today: vehicles.filter((v) => v.date_of_entry === today).length,
     };
   }, [vehicles]);
@@ -298,7 +325,11 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
     const q = search.trim().toLowerCase();
     return vehicles.filter(
       (v) =>
-        (tab === "daily" ? v.date_of_entry === activeDate : v.status === tab) &&
+        (tab === "daily"
+          ? v.date_of_entry === activeDate
+          : tab === "collection"
+            ? v.status === "passed" && (collFilter === "all" || v.collection_status === collFilter)
+            : v.status === tab) &&
         (!q ||
           [
             v.jumper_no,
@@ -309,19 +340,26 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             v.certificate_no,
             v.verified_by_name,
             v.document_status,
+            v.collected_by_name,
+            `visit ${v.visit_no}`,
             String(v.id),
           ]
             .filter(Boolean)
             .some((f) => String(f).toLowerCase().includes(q)))
     );
-  }, [vehicles, tab, search, activeDate]);
+  }, [vehicles, tab, search, activeDate, collFilter]);
 
-  const existingJumpers = useMemo(
-    () => new Set(vehicles.map((v) => v.jumper_no.toUpperCase())),
-    [vehicles]
-  );
+  const vCounts = useMemo(() => visitCounts(vehicles), [vehicles]);
   const countFor = (t: TabKey) =>
-    t === "draft" ? counts.draft : t === "pending" ? counts.pending : t === "passed" ? counts.passed : counts.total;
+    t === "draft"
+      ? counts.draft
+      : t === "pending"
+        ? counts.pending
+        : t === "passed"
+          ? counts.passed
+          : t === "collection"
+            ? counts.awaiting
+            : counts.total;
 
   const suggest = useMemo(() => {
     const fields: SuggestField[] = [
@@ -330,6 +368,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
       "district",
       "traffic_station",
       "collected_by_or_operator_name",
+      "collected_by_name",
     ];
     return Object.fromEntries(fields.map((f) => [f, suggestionsFor(vehicles, f)])) as Record<
       SuggestField,
@@ -339,7 +378,16 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
 
   const columns = useMemo(
     () =>
-      buildColumns(tab, {
+      tab === "collection"
+        ? buildCollectionColumns({
+            busyId,
+            canUndo: verifier,
+            onPlace: (v) => void runCollection(v, "place"),
+            onCollect: (v) => setDialog({ kind: "collect", vehicles: [v] }),
+            onReturn: (v) => void runCollection(v, "return_to_box"),
+            onReset: (v) => void runCollection(v, "reset"),
+          })
+        : buildColumns(tab, {
         canEdit: (v) => canEdit(v, profile.id, profile.role),
         canDelete: (v) => canDeleteRow(v, profile.id, profile.role),
         canVerify: verifier,
@@ -593,6 +641,34 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                     <span className="text-slate-500">{activeDate === todayIso() ? "Active today" : "Archived"}</span>
                   </div>
                 )}
+            {tab === "collection" && (
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5 text-sm">
+                {(
+                  [
+                    ["all", "All verified", vehicles.filter((v) => v.status === "passed").length],
+                    ["empty", "Empty Box / Empty File", vehicles.filter((v) => v.status === "passed" && v.collection_status === "empty").length],
+                    ["in_box", "In Collection Box", vehicles.filter((v) => v.status === "passed" && v.collection_status === "in_box").length],
+                    ["collected", "Collected (Out of Box)", vehicles.filter((v) => v.status === "passed" && v.collection_status === "collected").length],
+                  ] as const
+                ).map(([key, label, n]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCollFilter(key)}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                      collFilter === key
+                        ? "border-indigo-600 bg-indigo-600 text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                    }`}
+                  >
+                    {label} <span className="opacity-70">({n})</span>
+                  </button>
+                ))}
+                <span className="ml-auto text-xs text-slate-500">
+                  Verified records move: Empty Box → In Collection Box → Collected (Out of Box).
+                </span>
+              </div>
+            )}
             <VehicleGrid
               key={`${tab}-${activeDate ?? ""}`}
               data={rows}
@@ -602,6 +678,34 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
               onSearchChange={setSearch}
               actions={
                 <>
+                  {tab === "collection" && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={!rows.some((r) => r.collection_status === "empty")}
+                        onClick={() =>
+                          void handleCollection(rows.filter((r) => r.collection_status === "empty"), "place").catch((e) =>
+                            flash("err", e instanceof Error ? e.message : "Could not place in box")
+                          )
+                        }
+                        className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <span className="hidden sm:inline">Place all empty in box</span>
+                        <span className="sm:hidden">Place all</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!rows.some((r) => r.collection_status !== "collected")}
+                        onClick={() =>
+                          setDialog({ kind: "collect", vehicles: rows.filter((r) => r.collection_status !== "collected") })
+                        }
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <PackageCheck className="h-4 w-4" />
+                        <span className="hidden sm:inline">Collect all shown</span>
+                      </button>
+                    </>
+                  )}
                   {tab === "draft" && rows.some((r) => canSend(r, profile.id, profile.role)) && (
                     <button
                       type="button"
@@ -623,6 +727,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                       <span className="hidden sm:inline">Approve all ({rows.length})</span>
                     </button>
                   )}
+                  {tab !== "collection" && (
                   <button
                     type="button"
                     onClick={() => setDialog({ kind: "import" })}
@@ -631,7 +736,8 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                     <FileUp className="h-4 w-4" />
                     <span className="hidden sm:inline">Import Excel</span>
                   </button>
-                  {canDelete(profile.role) && (
+                  )}
+                  {tab !== "collection" && canDelete(profile.role) && (
                     <button
                       type="button"
                       disabled={rows.length === 0}
@@ -642,10 +748,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                       <span className="hidden sm:inline">Delete all ({rows.length})</span>
                     </button>
                   )}
-                  <ExportMenu
-                    counts={{ all: counts.total, verified: counts.passed, pending: counts.draft + counts.pending }}
-                    onExport={handleExportList}
-                  />
+                  <ExportDialog vehicles={vehicles} supabase={supabase} canSchedule={verifier} onNotify={flash} />
                 </>
               }
             />
@@ -661,7 +764,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             key="new"
             defaultName={displayName}
             suggest={suggest}
-            existingJumpers={existingJumpers}
+            visitCounts={vCounts}
             onSave={handleBatchAdd}
             onClose={() => setDialog(null)}
           />
@@ -677,12 +780,21 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             onClose={() => setDialog(null)}
           />
         )}
+        {dialog?.kind === "collect" && (
+          <CollectModal
+            key="collect"
+            plates={dialog.vehicles.map((v) => v.jumper_no)}
+            suggestions={suggest.collected_by_name}
+            onSubmit={(name) => handleCollection(dialog.vehicles, "collect", name)}
+            onClose={() => setDialog(null)}
+          />
+        )}
         {dialog?.kind === "import" && (
           <ImportModal
             key="import"
             defaultName={displayName}
             suggest={suggest}
-            existingJumpers={existingJumpers}
+            visitCounts={vCounts}
             onImport={handleImport}
             onClose={() => setDialog(null)}
           />

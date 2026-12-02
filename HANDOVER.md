@@ -25,7 +25,7 @@ src/lib/            auth.ts, vehicle-actions.ts, supabase/{client,server,middlew
                     import/{parse,xlsx-native}.ts, export/*
 src/types/database.ts
 src/middleware.ts   redirects anonymous users to /login
-supabase/migrations/001 … 012   run in numeric order on a fresh Supabase project
+supabase/migrations/001 … 013   run in numeric order on a fresh Supabase project
 next.config.mjs     security headers
 ```
 

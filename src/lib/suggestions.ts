@@ -5,7 +5,8 @@ export type SuggestField =
   | "document_status"
   | "district"
   | "traffic_station"
-  | "collected_by_or_operator_name";
+  | "collected_by_or_operator_name"
+  | "collected_by_name";
 
 /**
  * Past values for a field, most-used first (ties: most recent first).

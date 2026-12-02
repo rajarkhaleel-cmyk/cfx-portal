@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Vehicle, VehicleInput } from "@/types/database";
+import type { ExportSchedule, Vehicle, VehicleInput } from "@/types/database";
 import { normaliseField as normalise } from "./normalise";
 
 export class ActionError extends Error {}
@@ -21,7 +21,7 @@ function payload(i: VehicleInput) {
 
 function explain(error: { code?: string; message: string }): ActionError {
   if (error.code === "23505") {
-    return new ActionError("This Vehicle No already exists. Every record needs its own unique Vehicle No.");
+    return new ActionError("A unique value already exists (for example the certificate number). Please try again.");
   }
   if (error.code === "42501") {
     return new ActionError("You are not authorised to do this.");
@@ -184,7 +184,7 @@ export async function importVehicles(
       if (err) {
         failed.push({
           line: chunk[j].line,
-          message: err.code === "23505" ? "Vehicle No already exists" : err.message,
+          message: err.message,
         });
       } else {
         inserted.push(one as Vehicle);
@@ -192,4 +192,88 @@ export async function importVehicles(
     }
   }
   return { inserted, failed };
+}
+
+
+// ---- collection box --------------------------------------------------------
+export type CollectionAction = "place" | "collect" | "return_to_box" | "reset";
+
+/**
+ * Collection box steps for verified records (checked again by the database):
+ * place (Empty -> In Box), collect (-> Collected, with the collector's name),
+ * return_to_box / reset (inspector / admin only).
+ */
+export async function collectionUpdate(
+  supabase: SupabaseClient,
+  ids: number[],
+  action: CollectionAction,
+  collector?: string
+): Promise<Vehicle[]> {
+  const out: Vehicle[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.rpc("collection_update", {
+      p_ids: ids.slice(i, i + 200),
+      p_action: action,
+      p_collector: collector ?? null,
+    });
+    if (error) throw explain(error);
+    out.push(...((data ?? []) as Vehicle[]));
+  }
+  if (ids.length > 0 && out.length === 0) {
+    throw new ActionError("Nothing changed: these records are not verified or are already in that state.");
+  }
+  return out;
+}
+
+// ---- export schedules (Schedule Time Table; inspector / admin) --------------
+export type NewSchedule = Pick<
+  ExportSchedule,
+  "name" | "scope" | "preset" | "basis" | "from_date" | "to_date" | "from_time" | "to_time" | "format" | "run_at"
+>;
+
+export async function listSchedules(supabase: SupabaseClient): Promise<ExportSchedule[]> {
+  const { data, error } = await supabase
+    .from("export_schedules")
+    .select("*")
+    .order("run_at", { ascending: true });
+  if (error) throw explain(error);
+  return (data ?? []) as ExportSchedule[];
+}
+
+export async function createSchedule(supabase: SupabaseClient, input: NewSchedule): Promise<ExportSchedule> {
+  const { data, error } = await supabase.from("export_schedules").insert(input).select().single();
+  if (error) throw explain(error);
+  return data as ExportSchedule;
+}
+
+export async function setScheduleStatus(
+  supabase: SupabaseClient,
+  id: number,
+  status: ExportSchedule["status"],
+  ran = false
+): Promise<ExportSchedule> {
+  const { data, error } = await supabase
+    .from("export_schedules")
+    .update({ status, ...(ran ? { last_run_at: new Date().toISOString() } : {}) })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw explain(error);
+  return data as ExportSchedule;
+}
+
+export async function rescheduleExport(supabase: SupabaseClient, id: number, runAt: string): Promise<ExportSchedule> {
+  const { data, error } = await supabase
+    .from("export_schedules")
+    .update({ run_at: runAt, status: "scheduled" })
+    .eq("id", id)
+    .select()
+    .single();
+  if (error) throw explain(error);
+  return data as ExportSchedule;
+}
+
+export async function deleteSchedule(supabase: SupabaseClient, id: number): Promise<void> {
+  const { error } = await supabase.from("export_schedules").delete().eq("id", id);
+  if (error) throw explain(error);
 }

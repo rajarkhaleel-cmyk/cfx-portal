@@ -17,7 +17,8 @@ const NAVY: [number, number, number] = [30, 58, 138];
 export async function exportListPdf(
   tab: ExportTab,
   rows: Vehicle[],
-  filename: string
+  filename: string,
+  info?: string[]
 ): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
@@ -36,7 +37,7 @@ export async function exportListPdf(
   doc.setFontSize(9);
   doc.setTextColor(100, 100, 100);
   doc.text(
-    `Generated ${new Date().toLocaleString("en-GB")}  |  ${rows.length} record(s)`,
+    `Generated ${new Date().toLocaleString("en-GB")}  |  ${rows.length} record(s)${info && info.length ? "  |  " + info.join("  |  ") : ""}`,
     14,
     27
   );

@@ -6,6 +6,7 @@ import Modal from "./Modal";
 import { parseDate, parsePasted, validateDrafts, type EntryDraft } from "@/lib/import/parse";
 import type { ImportResult, ImportRow } from "@/lib/vehicle-actions";
 import type { SuggestField } from "@/lib/suggestions";
+import { nextVisits, ordinal } from "@/lib/visits";
 
 const START_ROWS = 10;
 const MAX_ROWS = 50;
@@ -13,8 +14,8 @@ const MAX_ROWS = 50;
 interface Props {
   defaultName: string;
   suggest: Record<SuggestField, string[]>;
-  /** Upper-cased vehicle numbers already in the register */
-  existingJumpers: Set<string>;
+  /** Highest visit number already recorded per (upper-cased) Vehicle No */
+  visitCounts: Map<string, number>;
   /** Inserts the whole batch in one go. */
   onSave: (rows: ImportRow[]) => Promise<ImportResult>;
   onClose: () => void;
@@ -46,7 +47,7 @@ const todayIso = () => {
 const input =
   "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
-export default function BatchEntryModal({ defaultName, suggest, existingJumpers, onSave, onClose }: Props) {
+export default function BatchEntryModal({ defaultName, suggest, visitCounts, onSave, onClose }: Props) {
   const keySeq = useRef(0);
   const blank = (): Row => ({
     key: keySeq.current++,
@@ -73,6 +74,9 @@ export default function BatchEntryModal({ defaultName, suggest, existingJumpers,
     () => rows.filter((r) => r.jumper_no.trim() || r.document_status.trim()).length,
     [rows]
   );
+
+  const visits = useMemo(() => nextVisits(rows.map((r) => r.jumper_no), visitCounts), [rows, visitCounts]);
+  const repeatCount = visits.filter((n) => n > 1).length;
 
   const setCell = (key: number, col: Col, value: string) => {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [col]: col === "jumper_no" ? value.toUpperCase() : value } : r)));
@@ -154,7 +158,7 @@ export default function BatchEntryModal({ defaultName, suggest, existingJumpers,
       traffic_station: r.traffic_station,
       name: r.name,
     }));
-    const checks = validateDrafts(drafts, existingJumpers);
+    const checks = validateDrafts(drafts);
     const bad = checks.filter((c) => c.error);
     if (bad.length > 0) {
       const map: Record<number, string> = {};
@@ -282,11 +286,12 @@ export default function BatchEntryModal({ defaultName, suggest, existingJumpers,
 
         {/* grid */}
         <div className="max-h-[48vh] overflow-auto rounded-xl border border-slate-200">
-          <table className="w-full min-w-[56rem] border-collapse text-sm">
+          <table className="w-full min-w-[62rem] border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-slate-100 text-left text-xs font-semibold text-slate-600">
               <tr>
                 <th className="w-9 px-2 py-2 text-center">#</th>
                 <th className="px-2 py-2">Vehicle No *</th>
+                <th className="w-20 px-2 py-2">Visit</th>
                 <th className="px-2 py-2">
                   Documents Original Submitted
                   <FillBtn col="document_status" />
@@ -332,6 +337,17 @@ export default function BatchEntryModal({ defaultName, suggest, existingJumpers,
                   <tr key={r.key} className={`border-t border-slate-100 align-top ${err ? "bg-rose-50" : ""}`}>
                     <td className="px-2 py-1.5 text-center text-xs text-slate-400">{i + 1}</td>
                     <td className="px-1.5 py-1.5">{cell("jumper_no", { placeholder: "e.g. LEA-1234", maxLength: 50 })}</td>
+                    <td className="px-1.5 py-2">
+                      {visits[i] > 0 && (
+                        <span
+                          className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            visits[i] > 1 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {ordinal(visits[i])} time
+                        </span>
+                      )}
+                    </td>
                     <td className="px-1.5 py-1.5">
                       {cell("document_status", { list: "dl-docs", placeholder: "CNIC, Original Registration Book", maxLength: 300 })}
                     </td>
@@ -359,6 +375,12 @@ export default function BatchEntryModal({ defaultName, suggest, existingJumpers,
           </table>
         </div>
 
+        {repeatCount > 0 && (
+          <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+            {repeatCount} row{repeatCount === 1 ? " is" : "s are"} a repeat visit of a vehicle already on record. That is fine: each
+            arrival is saved as its own entry and counted (2nd time, 3rd time, ...).
+          </p>
+        )}
         {Object.keys(errors).length > 0 && (
           <ul className="max-h-24 space-y-0.5 overflow-auto rounded-xl bg-rose-50 p-3 text-xs text-rose-700">
             {rows.map((r, i) =>

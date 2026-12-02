@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, Trash2 } from "lucide-react";
 import Modal from "./Modal";
 import {
@@ -13,13 +13,14 @@ import {
 import { downloadTemplateXlsx, downloadTemplateCsv } from "@/lib/import/template";
 import type { ImportResult, ImportRow } from "@/lib/vehicle-actions";
 import type { SuggestField } from "@/lib/suggestions";
+import { nextVisits, ordinal } from "@/lib/visits";
 
 interface Props {
   /** Signed-in user's name: default for the Name column */
   defaultName: string;
   suggest: Record<SuggestField, string[]>;
-  /** Upper-cased vehicle numbers already in the register */
-  existingJumpers: Set<string>;
+  /** Highest visit number already recorded per (upper-cased) Vehicle No */
+  visitCounts: Map<string, number>;
   onImport: (rows: ImportRow[]) => Promise<ImportResult>;
   onClose: () => void;
 }
@@ -39,7 +40,7 @@ const PAGE = 200;
 const cellInput =
   "w-full min-w-[5rem] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs outline-none hover:border-slate-200 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100";
 
-export default function ImportModal({ defaultName, suggest, existingJumpers, onImport, onClose }: Props) {
+export default function ImportModal({ defaultName, suggest, visitCounts, onImport, onClose }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +52,9 @@ export default function ImportModal({ defaultName, suggest, existingJumpers, onI
   );
 
   const rows = preview?.rows ?? [];
-  const checks = useMemo(() => validateDrafts(rows, existingJumpers), [rows, existingJumpers]);
+  const checks = useMemo(() => validateDrafts(rows), [rows]);
+  const visits = useMemo(() => nextVisits(rows.map((r) => r.jumper_no), visitCounts), [rows, visitCounts]);
+  const repeatCount = visits.filter((n) => n > 1).length;
   const validCount = checks.filter((c) => !c.error).length;
   const invalidCount = checks.length - validCount;
 
@@ -159,8 +162,8 @@ export default function ImportModal({ defaultName, suggest, existingJumpers, onI
       <div className="space-y-4 text-sm">
         {!result && !preview && (
           <p className="text-slate-600">
-            Upload an Excel (<b>.xlsx</b>) or <b>.csv</b> file with a header row. Columns: <b>Vehicle No</b> (required,
-            must be unique), <b>Documents Original Submitted</b>, <b>Date of Entry</b>, <b>District</b>,{" "}
+            Upload an Excel (<b>.xlsx</b>) or <b>.csv</b> file with a header row. Columns: <b>Vehicle No</b> (required;
+            repeat plates are allowed and counted as 2nd, 3rd ... visits), <b>Documents Original Submitted</b>, <b>Date of Entry</b>, <b>District</b>,{" "}
             <b>Traffic Station</b> and <b>Name</b> (the assistant who received the documents; an optional{" "}
             <b>S.No</b> column is ignored). No Name column? No problem - you can set it once for all rows in the
             preview, edit any cell, or paste rows straight from Excel.
@@ -242,16 +245,23 @@ export default function ImportModal({ defaultName, suggest, existingJumpers, onI
               </div>
             </div>
 
+            {repeatCount > 0 && (
+              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+                {repeatCount} row{repeatCount === 1 ? " is" : "s are"} a repeat visit (the same Vehicle No is already on record or
+                appears more than once here). Every arrival is imported as its own entry and counted: 2nd time, 3rd time, ...
+              </p>
+            )}
             <p className="text-xs text-slate-500">
               Click any cell to edit it, or paste rows copied from Excel. Rows in red are skipped until fixed.
             </p>
 
             <div className="max-h-[44vh] overflow-auto rounded-xl border border-slate-200">
-              <table className="w-full min-w-[56rem] border-collapse text-xs">
+              <table className="w-full min-w-[62rem] border-collapse text-xs">
                 <thead className="sticky top-0 z-10 bg-slate-100 text-left font-semibold text-slate-600">
                   <tr>
                     <th className="px-2 py-2">Row</th>
                     <th className="px-2 py-2">Vehicle No</th>
+                    <th className="px-2 py-2">Visit</th>
                     <th className="px-2 py-2">Documents Original Submitted</th>
                     <th className="px-2 py-2">Date of Entry</th>
                     <th className="px-2 py-2">District</th>
@@ -280,7 +290,8 @@ export default function ImportModal({ defaultName, suggest, existingJumpers, onI
                       <tr key={r.line + "-" + i} className={`border-t border-slate-100 ${c?.error ? "bg-rose-50" : ""}`}>
                         <td className="px-2 py-1 text-slate-400">{r.line}</td>
                         {COLS.map((col, ci) => (
-                          <td key={col} className="px-1 py-0.5">
+                          <Fragment key={col}>
+                          <td className="px-1 py-0.5">
                             <input
                               value={r[col]}
                               list={col === "name" ? "imp-dl-name" : undefined}
@@ -290,6 +301,20 @@ export default function ImportModal({ defaultName, suggest, existingJumpers, onI
                               className={`${cellInput} ${col === "jumper_no" ? "font-semibold" : ""}`}
                             />
                           </td>
+                          {col === "jumper_no" && (
+                            <td className="whitespace-nowrap px-2 py-1">
+                              {visits[i] > 0 && (
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                    visits[i] > 1 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {ordinal(visits[i])} time
+                                </span>
+                              )}
+                            </td>
+                          )}
+                          </Fragment>
                         ))}
                         <td className={`whitespace-nowrap px-2 py-1 ${c?.error ? "text-rose-700" : "text-emerald-700"}`}>
                           {c?.error ?? "Ready"}

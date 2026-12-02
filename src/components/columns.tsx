@@ -1,9 +1,10 @@
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
-import { BadgeCheck, Download, FileText, Pencil, Send, Trash2, Undo2 } from "lucide-react";
-import { STATUS_LABEL, type Vehicle } from "@/types/database";
+import { BadgeCheck, Download, FileText, PackageCheck, PackageOpen, Pencil, RotateCcw, Send, Trash2, Undo2, Archive } from "lucide-react";
+import { COLLECTION_LABEL, STATUS_LABEL, type Vehicle } from "@/types/database";
+import { ordinal } from "@/lib/visits";
 import type { ExportFormat } from "@/lib/export";
 
-export type TabKey = "draft" | "pending" | "passed" | "daily";
+export type TabKey = "draft" | "pending" | "passed" | "collection" | "daily";
 
 interface Options {
   canEdit: (v: Vehicle) => boolean;
@@ -19,6 +20,16 @@ interface Options {
   onEdit: (v: Vehicle) => void;
   onDelete: (v: Vehicle) => void;
   onExport: (v: Vehicle, format: ExportFormat) => void;
+}
+
+interface CollectionOptions {
+  busyId: number | null;
+  /** inspector / admin: may undo collection steps */
+  canUndo: boolean;
+  onPlace: (v: Vehicle) => void;
+  onCollect: (v: Vehicle) => void;
+  onReturn: (v: Vehicle) => void;
+  onReset: (v: Vehicle) => void;
 }
 
 const h = createColumnHelper<Vehicle>();
@@ -46,6 +57,37 @@ function StatusBadge({ v }: { v: Vehicle }) {
   );
 }
 
+function VisitBadge({ n }: { n: number }) {
+  return (
+    <span
+      title={`Visit #${n} of this vehicle`}
+      className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+        n > 1 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
+      }`}
+    >
+      #{n} · {ordinal(n)} time
+    </span>
+  );
+}
+
+const BOX_STYLE: Record<Vehicle["collection_status"], string> = {
+  empty: "bg-slate-100 text-slate-700",
+  in_box: "bg-sky-100 text-sky-700",
+  collected: "bg-emerald-100 text-emerald-700",
+};
+
+const fmtStamp = (iso: string | null) =>
+  iso
+    ? new Date(iso).toLocaleString("en-GB", {
+        timeZone: "Asia/Karachi",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
+
 const dash = (v: string | null) => v || <span className="text-slate-300">—</span>;
 
 const iconBtn =
@@ -60,6 +102,10 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
     h.accessor("jumper_no", {
       header: "Vehicle No",
       cell: (c) => <span className="font-semibold text-slate-900">{c.getValue()}</span>,
+    }),
+    h.accessor("visit_no", {
+      header: "Visit",
+      cell: (c) => <VisitBadge n={c.getValue() ?? 1} />,
     }),
     h.accessor("document_status", {
       header: "Documents Original Submitted",
@@ -191,4 +237,94 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
   );
 
   return cols;
+}
+
+/** Collection Box table: verified records with their box state and hand-over details. */
+export function buildCollectionColumns(o: CollectionOptions): ColumnDef<Vehicle, any>[] {
+  return [
+    h.accessor("id", { header: "S.No", cell: (c) => <span className="tabular-nums text-slate-500">{c.getValue()}</span> }),
+    h.accessor("jumper_no", {
+      header: "Vehicle No",
+      cell: (c) => <span className="font-semibold text-slate-900">{c.getValue()}</span>,
+    }),
+    h.accessor("visit_no", { header: "Visit", cell: (c) => <VisitBadge n={c.getValue() ?? 1} /> }),
+    h.accessor("date_of_entry", { header: "Entry Date", cell: (c) => fmtDate(c.getValue()) }),
+    h.accessor("certificate_no", {
+      header: "Certificate No",
+      cell: (c) => <span className="font-mono text-xs text-indigo-700">{c.getValue() ?? "—"}</span>,
+    }),
+    h.accessor("collection_status", {
+      header: "Box Status",
+      cell: (c) => (
+        <span
+          className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${BOX_STYLE[c.getValue()]}`}
+        >
+          {COLLECTION_LABEL[c.getValue() as Vehicle["collection_status"]]}
+        </span>
+      ),
+    }),
+    h.accessor("box_placed_at", { header: "Placed in Box", cell: (c) => <span className="text-xs">{fmtStamp(c.getValue())}</span> }),
+    h.accessor("collected_by_name", { header: "Collection Person", cell: (c) => dash(c.getValue()) }),
+    h.accessor("collected_at", {
+      header: "Collection Out Date",
+      cell: (c) => <span className="text-xs">{fmtStamp(c.getValue())}</span>,
+    }),
+    h.accessor("collection_recorded_by_name", { header: "Recorded By", cell: (c) => dash(c.getValue()) }),
+    h.display({
+      id: "collection-actions",
+      header: "Actions",
+      enableSorting: false,
+      cell: (c) => {
+        const v = c.row.original;
+        const busy = o.busyId === v.id;
+        const btn =
+          "inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold shadow-sm transition disabled:opacity-40";
+        return (
+          <div className="flex items-center gap-1">
+            {v.collection_status === "empty" && (
+              <button disabled={busy} onClick={() => o.onPlace(v)} className={`${btn} bg-sky-600 text-white hover:bg-sky-700`}>
+                <Archive className="h-3.5 w-3.5" />
+                Place in Box
+              </button>
+            )}
+            {v.collection_status !== "collected" && (
+              <button
+                disabled={busy}
+                onClick={() => o.onCollect(v)}
+                className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}
+              >
+                <PackageCheck className="h-3.5 w-3.5" />
+                Collect (Out)
+              </button>
+            )}
+            {o.canUndo && v.collection_status === "collected" && (
+              <button disabled={busy} onClick={() => o.onReturn(v)} className={`${btn} border border-slate-200 bg-white text-slate-700 hover:bg-slate-50`}>
+                <RotateCcw className="h-3.5 w-3.5" />
+                Return to Box
+              </button>
+            )}
+            {o.canUndo && v.collection_status !== "empty" && (
+              <button
+                disabled={busy}
+                onClick={() => o.onReset(v)}
+                title="Reset to Empty Box"
+                className={iconBtn}
+              >
+                <PackageOpen className="h-4 w-4" />
+              </button>
+            )}
+            <a
+              href={`/certificate/${v.id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Certificate
+            </a>
+          </div>
+        );
+      },
+    }),
+  ];
 }
