@@ -23,6 +23,7 @@ import {
   Truck,
   Users,
   X,
+  Undo2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -32,6 +33,7 @@ import {
   importVehicles,
   moveAll,
   sendForVerification,
+  sendBackToWorking,
   setCollectionPerson,
   updateVehicle,
   setVerification,
@@ -91,6 +93,8 @@ type Dialog =
   | { kind: "collect"; vehicles: Vehicle[] }
   | { kind: "deleteAll" }
   | { kind: "approveAll" }
+  | { kind: "sendBack"; vehicle: Vehicle }
+  | { kind: "sendBackAll" }
   | { kind: "sendAll" }
   | null;
 
@@ -232,6 +236,26 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
     const moved = await moveAll(supabase, ids, "draft", "pending");
     moved.forEach(upsertLocal);
     flash("ok", `${moved.length} entr${moved.length === 1 ? "y" : "ies"}: verification requested. Now in Pending.`);
+  };
+
+  const handleSendBack = async (v: Vehicle) => {
+    setBusyId(v.id);
+    try {
+      upsertLocal(await sendBackToWorking(supabase, v.id));
+      flash("ok", `${v.jumper_no} sent back to Working. You can edit it and request verification again.`);
+    } catch (err) {
+      await refresh();
+      flash("err", err instanceof Error ? err.message : "Could not send back");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSendBackAll = async () => {
+    const ids = rows.filter((r) => r.status === "pending").map((r) => r.id);
+    const moved = await moveAll(supabase, ids, "pending", "draft");
+    moved.forEach(upsertLocal);
+    flash("ok", `${moved.length} record${moved.length === 1 ? "" : "s"} sent back to Working.`);
   };
 
   const handleApproveAll = async () => {
@@ -406,6 +430,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         onSend: (v) => void handleSend(v),
         onApprove: (v) => void handleSetVerified(v, true),
         onUnverify: (v) => setDialog({ kind: "verify", vehicle: v, to: false }),
+        onSendBack: (v) => setDialog({ kind: "sendBack", vehicle: v }),
         onEdit: (v) => setDialog({ kind: "edit", vehicle: v }),
         onDelete: (v) => setDialog({ kind: "delete", vehicle: v }),
         onExport: handleExportRecord,
@@ -732,6 +757,17 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                     <button
                       type="button"
                       disabled={rows.length === 0}
+                      onClick={() => setDialog({ kind: "sendBackAll" })}
+                      className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-sm font-medium text-amber-700 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Undo2 className="h-4 w-4" />
+                      <span className="hidden sm:inline">Send all back</span>
+                    </button>
+                  )}
+                  {tab === "pending" && verifier && (
+                    <button
+                      type="button"
+                      disabled={rows.length === 0}
                       onClick={() => setDialog({ kind: "approveAll" })}
                       className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
                     >
@@ -864,6 +900,36 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
             onClose={() => setDialog(null)}
           />
         )}
+        {dialog?.kind === "sendBack" && (
+          <ConfirmModal
+            key="send-back"
+            title="Send back to Working?"
+            message={
+              <>
+                <b>{dialog.vehicle.jumper_no}</b> returns to <b>Working</b> so it can be edited. Request
+                verification again when it is ready.
+              </>
+            }
+            confirmLabel="Send back"
+            onConfirm={() => handleSendBack(dialog.vehicle)}
+            onClose={() => setDialog(null)}
+          />
+        )}
+        {dialog?.kind === "sendBackAll" && (
+          <ConfirmModal
+            key="send-back-all"
+            title={`Send all ${rows.length} back to Working?`}
+            message={
+              <>
+                Every record currently listed in <b>Pending</b>
+                {search.trim() ? <> (matching your search)</> : null} returns to Working for correction.
+              </>
+            }
+            confirmLabel={`Send back ${rows.length}`}
+            onConfirm={handleSendBackAll}
+            onClose={() => setDialog(null)}
+          />
+        )}
         {dialog?.kind === "sendAll" && (
           <ConfirmModal
             key="send-all"
@@ -884,14 +950,14 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
           <ConfirmModal
             key="verify-off"
             danger
-            title="Unverify this record?"
+            title="Undo approval?"
             message={
               <>
                 Unverify <b>{dialog.vehicle.jumper_no}</b>. Its certificate (
                 {dialog.vehicle.certificate_no}) is withdrawn and the record returns to Pending.
               </>
             }
-            confirmLabel="Unverify"
+            confirmLabel="Undo approval"
             onConfirm={() => handleSetVerified(dialog.vehicle, false)}
             onClose={() => setDialog(null)}
           />

@@ -18,6 +18,7 @@ interface Options {
   onSend: (v: Vehicle) => void;
   onApprove: (v: Vehicle) => void;
   onUnverify: (v: Vehicle) => void;
+  onSendBack: (v: Vehicle) => void;
   onEdit: (v: Vehicle) => void;
   onDelete: (v: Vehicle) => void;
   onExport: (v: Vehicle, format: ExportFormat) => void;
@@ -237,6 +238,17 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
                 Approve
               </button>
             )}
+            {v.status === "pending" && o.canVerify && (
+              <button
+                onClick={() => o.onSendBack(v)}
+                disabled={o.busyId === v.id}
+                title="Undo request: send this record back to Working so it can be edited"
+                className="mr-1 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 transition hover:bg-amber-100 disabled:opacity-40"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Back to Working
+              </button>
+            )}
             {v.status === "passed" && (
               <a
                 href={`/certificate/${v.id}`}
@@ -249,7 +261,7 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
               </a>
             )}
             {v.status === "passed" && o.canVerify && (
-              <button className={iconBtn} title="Unverify (return to Pending)" onClick={() => o.onUnverify(v)}>
+              <button className={iconBtn} title="Undo approval (return to Pending)" onClick={() => o.onUnverify(v)}>
                 <Undo2 className="h-4 w-4" />
               </button>
             )}

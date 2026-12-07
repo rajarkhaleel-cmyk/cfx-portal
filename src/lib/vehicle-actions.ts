@@ -140,12 +140,27 @@ export async function sendForVerification(supabase: SupabaseClient, id: number):
   return data[0] as Vehicle;
 }
 
-/** Bulk status move (Send all / Approve all). Returns the updated rows. */
+/** Inspector / admin: undo a verification request, sending a Pending record back to Working so it can be corrected. */
+export async function sendBackToWorking(supabase: SupabaseClient, id: number): Promise<Vehicle> {
+  const { data, error } = await supabase
+    .from("vehicles")
+    .update({ status: "draft" })
+    .eq("id", id)
+    .eq("status", "pending")
+    .select();
+  if (error) throw explain(error);
+  if (!data || data.length === 0) {
+    throw new ActionError("Could not send back: this record already moved, or you lack permission.");
+  }
+  return data[0] as Vehicle;
+}
+
+/** Bulk status move (Send all / Approve all / Send all back). Returns the updated rows. */
 export async function moveAll(
   supabase: SupabaseClient,
   ids: number[],
   from: "draft" | "pending",
-  to: "pending" | "passed"
+  to: "draft" | "pending" | "passed"
 ): Promise<Vehicle[]> {
   const out: Vehicle[] = [];
   for (let i = 0; i < ids.length; i += 100) {
