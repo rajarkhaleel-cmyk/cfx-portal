@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 
-export const PAGE_SIZES = [25, 50, 100, 250] as const;
+export const PAGE_SIZES = [10, 20, 50, 100, 250] as const;
 
 interface Props {
   page: number; // zero-based
@@ -10,7 +10,7 @@ interface Props {
   pageSize: number;
   total: number;
   onPage: (p: number) => void;
-  onPageSize: (n: number) => void;
+  onPageSize?: (n: number) => void;
 }
 
 /** 1 … 4 5 [6] 7 8 … 20 */
@@ -32,7 +32,7 @@ const nav =
   "inline-grid h-8 w-8 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:border-slate-300 active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40";
 
 /** Record range, page numbers, previous / next, first / last and page size. */
-export default function Pagination({ page, pageCount, pageSize, total, onPage, onPageSize }: Props) {
+export default function Pagination({ page, pageCount, pageSize, total, onPage }: Props) {
   const from = total === 0 ? 0 : page * pageSize + 1;
   const to = Math.min(total, (page + 1) * pageSize);
   const fmt = (n: number) => n.toLocaleString("en-US");
@@ -43,21 +43,6 @@ export default function Pagination({ page, pageCount, pageSize, total, onPage, o
         <span className="tabular-nums" aria-live="polite">
           Showing <b className="text-slate-900">{fmt(from)}–{fmt(to)}</b> of <b className="text-slate-900">{fmt(total)}</b>
         </span>
-        <label className="flex items-center gap-1.5">
-          <span className="hidden sm:inline">Rows per page</span>
-          <select
-            value={pageSize}
-            onChange={(e) => onPageSize(Number(e.target.value))}
-            aria-label="Rows per page"
-            className="rounded-md border border-slate-200 bg-white px-1.5 py-1 text-xs text-slate-800 outline-none hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-          >
-            {PAGE_SIZES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       <nav aria-label="Pagination" className="flex items-center gap-1">

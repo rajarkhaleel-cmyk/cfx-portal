@@ -14,7 +14,7 @@ const config: Config = {
        *   rose    -> professional red (destructive actions and errors only)
        *   amber   -> warm ochre (pending / warning)
        *   emerald -> softer verified green
-       *   sky     -> muted teal-slate (info)
+       *   sky     -> blue / cyan (Working / in progress)
        */
       colors: {
         slate: {
@@ -127,6 +127,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-inter)", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "Liberation Mono", "monospace"],
       },
       keyframes: {
         float: {

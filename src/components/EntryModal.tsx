@@ -15,12 +15,14 @@ interface Props {
   suggest: Record<SuggestField, string[]>;
   onSubmit: (input: VehicleInput) => Promise<void>;
   onClose: () => void;
+  /** Render as a full page instead of a dialog */
+  page?: boolean;
 }
 
 const todayLabel = () =>
   new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
 
-export default function EntryModal({ mode, initial, defaultName, suggest, onSubmit, onClose }: Props) {
+export default function EntryModal({ mode, initial, defaultName, suggest, onSubmit, onClose, page }: Props) {
   const [jumper, setJumper] = useState(initial?.jumper_no ?? "");
   const [docs, setDocs] = useState(initial?.document_status ?? "");
   const [district, setDistrict] = useState(initial?.district ?? "");
@@ -71,6 +73,7 @@ export default function EntryModal({ mode, initial, defaultName, suggest, onSubm
           : "Changes are checked against your permissions by the database."
       }
       onClose={onClose}
+      page={page}
       wide
     >
       <form

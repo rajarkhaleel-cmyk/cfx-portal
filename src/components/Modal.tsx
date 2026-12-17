@@ -12,14 +12,29 @@ interface ModalProps {
   wide?: boolean;
   /** Extra-wide dialog for spreadsheet-style grids */
   full?: boolean;
+  /** Render as a normal page section instead of an overlay (no backdrop, no close button) */
+  page?: boolean;
 }
 
-export default function Modal({ title, subtitle, onClose, children, wide, full }: ModalProps) {
+export default function Modal({ title, subtitle, onClose, children, wide, full, page }: ModalProps) {
   useEffect(() => {
+    if (page) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, page]);
+
+  if (page) {
+    return (
+      <section className="mx-auto w-full max-w-6xl rounded-lg border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-5 py-3.5">
+          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          {subtitle && <p className="mt-0.5 text-sm text-slate-500">{subtitle}</p>}
+        </div>
+        <div className="p-5">{children}</div>
+      </section>
+    );
+  }
 
   return (
     <motion.div

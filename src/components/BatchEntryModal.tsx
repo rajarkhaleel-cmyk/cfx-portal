@@ -19,6 +19,8 @@ interface Props {
   /** Inserts the whole batch in one go. */
   onSave: (rows: ImportRow[]) => Promise<ImportResult>;
   onClose: () => void;
+  /** Render as a full page instead of a dialog */
+  page?: boolean;
 }
 
 interface Row {
@@ -47,7 +49,7 @@ const todayIso = () => {
 const input =
   "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
-export default function BatchEntryModal({ defaultName, suggest, visitCounts, onSave, onClose }: Props) {
+export default function BatchEntryModal({ defaultName, suggest, visitCounts, onSave, onClose, page }: Props) {
   const keySeq = useRef(0);
   const blank = (): Row => ({
     key: keySeq.current++,
@@ -263,6 +265,7 @@ export default function BatchEntryModal({ defaultName, suggest, visitCounts, onS
       title="New Entry"
       subtitle="Fill up to 10 vehicles, then save them all at once. Empty rows are ignored."
       onClose={onClose}
+      page={page}
       full
     >
       {list("dl-docs", suggest.document_status)}

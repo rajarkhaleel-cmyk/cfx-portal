@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
-import { BadgeCheck, Download, FileText, PackageCheck, PackageOpen, Pencil, RotateCcw, Send, Trash2, Undo2, Archive } from "lucide-react";
+import { BadgeCheck, ChevronDown, Download, Eye, FileText, MoreVertical, PackageCheck, PackageOpen, Pencil, RotateCcw, Send, Trash2, Undo2, Archive } from "lucide-react";
+import Popover, { MenuItem } from "./Popover";
 import { COLLECTION_LABEL, STATUS_LABEL, type Vehicle } from "@/types/database";
 import { ordinal } from "@/lib/visits";
 import type { ExportFormat } from "@/lib/export";
@@ -19,6 +20,7 @@ interface Options {
   onApprove: (v: Vehicle) => void;
   onUnverify: (v: Vehicle) => void;
   onSendBack: (v: Vehicle) => void;
+  onView: (v: Vehicle) => void;
   onEdit: (v: Vehicle) => void;
   onDelete: (v: Vehicle) => void;
   onExport: (v: Vehicle, format: ExportFormat) => void;
@@ -50,17 +52,98 @@ const fmtDate = (iso: string | null) =>
       })
     : "—";
 
+// Status accents: blue = Working, amber = Pending, green = Verified
 const STATUS_STYLE: Record<Vehicle["status"], string> = {
-  draft: "bg-slate-100 text-slate-700",
+  draft: "bg-sky-100 text-sky-800",
   pending: "bg-amber-100 text-amber-800",
   passed: "bg-emerald-100 text-emerald-800",
 };
+const STATUS_BAR: Record<Vehicle["status"], string> = {
+  draft: "bg-sky-500",
+  pending: "bg-amber-500",
+  passed: "bg-emerald-600",
+};
+/** Workflow progress: Working -> Pending -> Verified */
+const STATUS_PCT: Record<Vehicle["status"], number> = { draft: 33, pending: 66, passed: 100 };
 
-function StatusBadge({ v }: { v: Vehicle }) {
+function StatusCell({ v, o }: { v: Vehicle; o: Options }) {
+  const busy = o.busyId === v.id;
+  const items: { label: string; hint: string; run: () => void; tone: Vehicle["status"] }[] = [];
+  if (v.status === "draft" && o.canSend(v)) {
+    items.push({ label: "Pending", hint: "Request verification", run: () => o.onSend(v), tone: "pending" });
+  }
+  if (v.status === "pending" && o.canVerify) {
+    items.push({ label: "Verified", hint: "Approve", run: () => o.onApprove(v), tone: "passed" });
+    items.push({ label: "Working", hint: "Back to Working", run: () => o.onSendBack(v), tone: "draft" });
+  }
+  if (v.status === "passed" && o.canVerify) {
+    items.push({ label: "Pending", hint: "Undo approval", run: () => o.onUnverify(v), tone: "pending" });
+  }
+  const pill = `badge gap-1 ${STATUS_STYLE[v.status]}`;
   return (
-    <span className={`badge ${STATUS_STYLE[v.status]}`}>
-      {STATUS_LABEL[v.status]}
-    </span>
+    <div className="flex items-center gap-2.5">
+      {items.length === 0 ? (
+        <span className={pill}>{STATUS_LABEL[v.status]}</span>
+      ) : (
+        <Popover
+          trigger={({ toggle, props, open }) => (
+            <button
+              type="button"
+              {...props}
+              onClick={toggle}
+              disabled={busy}
+              aria-busy={busy}
+              title="Change status"
+              className={`${pill} cursor-pointer hover:brightness-95 active:brightness-90 disabled:opacity-60 ${open ? "brightness-95" : ""}`}
+            >
+              {STATUS_LABEL[v.status]}
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <div className="min-w-[11rem]">
+              <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Move to</p>
+              {items.map((it) => (
+                <MenuItem
+                  key={it.label + it.hint}
+                  onClick={() => {
+                    close();
+                    it.run();
+                  }}
+                >
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_BAR[it.tone]}`} />
+                  <span className="flex-1">{it.label}</span>
+                  <span className="text-[11px] text-slate-500">{it.hint}</span>
+                </MenuItem>
+              ))}
+            </div>
+          )}
+        </Popover>
+      )}
+      <span className="flex items-center gap-1.5" title={`Workflow progress: ${STATUS_PCT[v.status]}%`}>
+        <span className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-200">
+          <span className={`block h-full rounded-full ${STATUS_BAR[v.status]}`} style={{ width: `${STATUS_PCT[v.status]}%` }} />
+        </span>
+        <span className="font-mono text-[11px] tabular-nums text-slate-500">{STATUS_PCT[v.status]}%</span>
+      </span>
+    </div>
+  );
+}
+
+/** Two-line date + time: date on top, muted time below (Asia/Karachi) */
+function DateTime({ date, stamp }: { date: string | null; stamp?: string | null }) {
+  if (!date && !stamp) return <span className="text-slate-300">—</span>;
+  const d = stamp ? new Date(stamp) : new Date(`${date}T00:00:00`);
+  const dayText = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", ...(stamp ? { timeZone: "Asia/Karachi" } : {}) });
+  const time = stamp
+    ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" }).toLowerCase()
+    : null;
+  return (
+    <div className="leading-tight">
+      <div className="font-mono text-[12.5px] tabular-nums text-slate-800">{dayText}</div>
+      {time && <div className="font-mono text-[11px] tabular-nums text-slate-500">{time}</div>}
+    </div>
   );
 }
 
@@ -183,11 +266,11 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
   const cols: ColumnDef<Vehicle, any>[] = [
     h.accessor("id", {
       header: "S.No",
-      cell: (c) => <span className="tabular-nums text-slate-500">{c.getValue()}</span>,
+      cell: (c) => <span className="font-mono tabular-nums text-slate-500">{c.getValue()}</span>,
     }),
     h.accessor("jumper_no", {
       header: "Vehicle No",
-      cell: (c) => <span className="font-semibold text-slate-900">{c.getValue()}</span>,
+      cell: (c) => <span className="font-mono font-semibold text-slate-900">{c.getValue()}</span>,
     }),
     h.accessor("visit_no", {
       header: "Visit",
@@ -197,12 +280,26 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
       header: "Documents Original Submitted",
       cell: (c) =>
         c.getValue() ? (
-          <span className="block max-w-[260px] whitespace-normal leading-snug">{c.getValue()}</span>
+          <span className="block max-w-[170px] truncate">{c.getValue()}</span>
         ) : (
           <span className="text-slate-300">—</span>
         ),
     }),
-    h.accessor("date_of_entry", { header: "Date of Entry", cell: (c) => fmtDate(c.getValue()) }),
+    h.accessor("date_of_entry", {
+      header: "Date of Entry",
+      cell: (c) => {
+        const v = c.row.original;
+        const time = v.created_at
+          ? new Date(v.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" }).toLowerCase()
+          : null;
+        return (
+          <div className="leading-tight">
+            <div className="font-mono text-[12.5px] tabular-nums text-slate-800">{fmtDate(v.date_of_entry)}</div>
+            {time && <div className="font-mono text-[11px] tabular-nums text-slate-500">{time}</div>}
+          </div>
+        );
+      },
+    }),
     h.accessor("district", { header: "District", cell: (c) => dash(c.getValue()) }),
     h.accessor("traffic_station", { header: "Traffic Station", cell: (c) => dash(c.getValue()) }),
     // ---- the single, unified Collection column (middle of the table) ----
@@ -213,7 +310,7 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
     }),
     h.accessor("status", {
       header: "Status",
-      cell: (c) => <StatusBadge v={c.row.original} />,
+      cell: (c) => <StatusCell v={c.row.original} o={o} />,
     }),
   ];
 
@@ -224,7 +321,7 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
         cell: (c) => <span className="font-mono text-xs text-indigo-700">{c.getValue() ?? "—"}</span>,
       }),
       h.accessor("verified_by_name", { header: "Verified By", cell: (c) => dash(c.getValue()) }),
-      h.accessor("verified_at", { header: "Verified On", cell: (c) => fmtDate(c.getValue()) })
+      h.accessor("verified_at", { header: "Verified On", cell: (c) => <DateTime date={null} stamp={c.getValue()} /> })
     );
   }
 
@@ -249,35 +346,6 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
             <button className={btn} onClick={() => o.onExport(v, "docx")} title="Word">
               DOCX
             </button>
-          </div>
-        );
-      },
-    }),
-    h.display({
-      id: "actions",
-      header: "Edit",
-      enableSorting: false,
-      cell: (c) => {
-        const v = c.row.original;
-        const editable = o.canEdit(v);
-        const deletable = o.canDelete(v);
-        return (
-          <div className="flex items-center gap-0.5">
-            {editable && (
-              <button className={iconBtn} title="Edit" aria-label="Edit" onClick={() => o.onEdit(v)}>
-                <Pencil className="h-4 w-4" />
-              </button>
-            )}
-            {deletable && (
-              <button
-                className={`${iconBtn} hover:bg-rose-50 hover:text-rose-600`}
-                title="Delete"
-                aria-label="Delete"
-                onClick={() => o.onDelete(v)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
           </div>
         );
       },
@@ -349,6 +417,61 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
           </div>
         );
       },
+    }),
+    // ---- trailing three-dot menu: View full record / Edit / Delete (existing permissions) ----
+    h.display({
+      id: "menu",
+      header: () => <span className="sr-only">Actions</span>,
+      enableSorting: false,
+      cell: (c) => {
+        const v = c.row.original;
+        const editable = o.canEdit(v);
+        const deletable = o.canDelete(v);
+        return (
+          <Popover
+            align="end"
+            trigger={({ toggle, props }) => (
+              <button type="button" {...props} onClick={toggle} className={iconBtn} title="Actions" aria-label={`Actions for ${v.jumper_no}`}>
+                <MoreVertical className="h-4 w-4" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div className="min-w-[10.5rem]">
+                <MenuItem
+                  onClick={() => {
+                    close();
+                    o.onView(v);
+                  }}
+                >
+                  <Eye className="h-3.5 w-3.5" /> View full record
+                </MenuItem>
+                {editable && (
+                  <MenuItem
+                    onClick={() => {
+                      close();
+                      o.onEdit(v);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </MenuItem>
+                )}
+                {deletable && (
+                  <MenuItem
+                    danger
+                    onClick={() => {
+                      close();
+                      o.onDelete(v);
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                  </MenuItem>
+                )}
+              </div>
+            )}
+          </Popover>
+        );
+      },
     })
   );
 
@@ -358,10 +481,10 @@ export function buildColumns(tab: TabKey, o: Options): ColumnDef<Vehicle, any>[]
 /** Collection Box table: verified records with their box state and hand-over details. */
 export function buildCollectionColumns(o: CollectionOptions): ColumnDef<Vehicle, any>[] {
   return [
-    h.accessor("id", { header: "S.No", cell: (c) => <span className="tabular-nums text-slate-500">{c.getValue()}</span> }),
+    h.accessor("id", { header: "S.No", cell: (c) => <span className="font-mono tabular-nums text-slate-500">{c.getValue()}</span> }),
     h.accessor("jumper_no", {
       header: "Vehicle No",
-      cell: (c) => <span className="font-semibold text-slate-900">{c.getValue()}</span>,
+      cell: (c) => <span className="font-mono font-semibold text-slate-900">{c.getValue()}</span>,
     }),
     h.accessor("visit_no", { header: "Visit", cell: (c) => <VisitBadge n={c.getValue() ?? 1} /> }),
     h.accessor("date_of_entry", { header: "Entry Date", cell: (c) => fmtDate(c.getValue()) }),

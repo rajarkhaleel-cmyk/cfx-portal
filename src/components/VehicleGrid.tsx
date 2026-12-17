@@ -10,11 +10,18 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, ArrowUpDown, Inbox, Search } from "lucide-react";
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Filter, Inbox, Plus, Search } from "lucide-react";
+import Popover from "./Popover";
 import type { Vehicle } from "@/types/database";
 import Pagination, { PAGE_SIZES } from "./Pagination";
 
-const SIZE_KEY = "cfx-page-size";
+const SIZE_KEY = "cfx-page-size-v2";
+const STICKY: Record<string, string> = {
+  menu: "col-sticky col-sticky-0",
+  verification: "col-sticky col-sticky-1 col-edge",
+  "collection-actions": "col-sticky col-sticky-0 col-edge",
+};
 
 interface Props {
   data: Vehicle[];
@@ -23,14 +30,24 @@ interface Props {
   search: string;
   onSearchChange: (v: string) => void;
   actions?: React.ReactNode;
+  /** Left-aligned table title in the header bar */
+  title: string;
+  /** Filter panel content; the Filter button shows when given */
+  filterPanel?: (close: () => void) => React.ReactNode;
+  /** Number of active filters (badge on the Filter button) */
+  activeFilters?: number;
+  /** Clicking a row (not a button / link inside it) opens the record */
+  onRowClick?: (v: Vehicle) => void;
+  /** Show the "+ New Entry" action in the header bar */
+  showNew?: boolean;
 }
 
 /** Notebook-style grid: sticky header, ruled rows, sortable columns, search. */
-export default function VehicleGrid({ data, columns, emptyText, search, onSearchChange, actions }: Props) {
+export default function VehicleGrid({ data, columns, emptyText, search, onSearchChange, actions, title, filterPanel, activeFilters = 0, onRowClick, showNew = false }: Props) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "id", desc: true }]);
 
   const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState<number>(50);
+  const [pageSize, setPageSize] = useState<number>(20);
   const scroller = useRef<HTMLDivElement>(null);
 
   // remembered page size (per browser)
@@ -81,6 +98,64 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {/* Table header bar: title left; filter, rows per page, pager and New Entry right */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-3">
+        <h2 className="text-[15px] font-semibold text-slate-900">
+          {title} <span className="ml-1 font-mono text-[13px] font-normal text-slate-500">({total.toLocaleString("en-US")})</span>
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          {filterPanel && (
+            <Popover
+              align="end"
+              trigger={({ toggle, props }) => (
+                <button type="button" {...props} onClick={toggle} className="btn btn-secondary relative !px-2.5" title="Filter" aria-label="Filter">
+                  <Filter className="h-4 w-4" />
+                  {activeFilters > 0 && (
+                    <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-indigo-600 px-1 font-mono text-[10px] text-white">
+                      {activeFilters}
+                    </span>
+                  )}
+                </button>
+              )}
+            >
+              {(close) => <div className="w-72 p-2">{filterPanel(close)}</div>}
+            </Popover>
+          )}
+          <label className="flex items-center">
+            <span className="sr-only">Rows per page</span>
+            <select
+              value={pageSize}
+              onChange={(e) => changeSize(Number(e.target.value))}
+              className="btn btn-secondary cursor-pointer !pr-2 font-medium outline-none"
+              aria-label="Rows per page"
+            >
+              {PAGE_SIZES.map((n) => (
+                <option key={n} value={n}>
+                  Show {n} results
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-center gap-1">
+            <button type="button" className="btn btn-secondary !px-1.5" onClick={() => goPage(pageIndex - 1)} disabled={pageIndex === 0} aria-label="Previous page" title="Previous page">
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <span className="min-w-[4.5rem] text-center font-mono text-xs tabular-nums text-slate-600">
+              {pageIndex + 1} / {pageCount}
+            </span>
+            <button type="button" className="btn btn-secondary !px-1.5" onClick={() => goPage(pageIndex + 1)} disabled={pageIndex >= pageCount - 1} aria-label="Next page" title="Next page">
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          {showNew && (
+            <Link href="/new-entry" className="btn btn-primary">
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">New Entry</span>
+            </Link>
+          )}
+        </div>
+      </div>
+
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5">
         <div className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -92,9 +167,6 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
           />
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden text-xs text-slate-500 sm:inline">
-            {total.toLocaleString("en-US")} row{total === 1 ? "" : "s"}
-          </span>
           {actions}
         </div>
       </div>
@@ -111,9 +183,9 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
                     <th
                       key={header.id}
                       onClick={sortable ? header.column.getToggleSortingHandler() : undefined}
-                      className={`whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${
+                      className={`whitespace-nowrap border-b border-slate-200 px-3.5 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${
                         sortable ? "cursor-pointer select-none hover:text-slate-800" : ""
-                      }`}
+                      } ${STICKY[header.column.id] ?? ""}`}
                     >
                       <span className="inline-flex items-center gap-1">
                         {flexRender(header.column.columnDef.header, header.getContext())}
@@ -142,9 +214,23 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id} className="border-b border-slate-100 bg-white transition-colors hover:bg-indigo-50/60">
+                <tr
+                  key={row.id}
+                  onClick={
+                    onRowClick
+                      ? (e) => {
+                          if ((e.target as HTMLElement).closest("button, a, input, select, textarea, label, [role=menu]")) return;
+                          onRowClick(row.original);
+                        }
+                      : undefined
+                  }
+                  className={`border-b border-slate-100 bg-white transition-colors hover:bg-indigo-50/60 ${onRowClick ? "cursor-pointer" : ""}`}
+                >
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="whitespace-nowrap px-3 py-1.5 align-middle text-[13px] text-slate-700">
+                    <td
+                      key={cell.id}
+                      className={`whitespace-nowrap px-3.5 py-2 align-middle text-[13px] text-slate-700 ${STICKY[cell.column.id] ?? ""}`}
+                    >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
@@ -161,7 +247,6 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
         pageSize={pageSize}
         total={total}
         onPage={goPage}
-        onPageSize={changeSize}
       />
     </div>
   );

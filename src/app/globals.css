@@ -367,26 +367,35 @@ button:disabled {
 .thin-scroll table tbody tr {
   height: var(--cfx-row-h);
 }
+.thin-scroll table tbody tr:last-child td {
+  border-bottom: 0;
+}
 .thin-scroll table tbody tr:hover {
   background: rgb(var(--row-hover));
 }
-/* last column (Verification) stays reachable while scrolling sideways */
-.thin-scroll table th:last-child,
-.thin-scroll table td:last-child {
+/* action columns stay reachable while scrolling sideways: Verification + the three-dot menu */
+.thin-scroll table .col-sticky {
   position: sticky;
-  right: 0;
-  background: inherit;
-  box-shadow: inset 1px 0 0 var(--cfx-border-soft);
+  z-index: 1;
 }
-.thin-scroll table tbody td:last-child {
+.thin-scroll table .col-sticky-0 {
+  right: 0;
+}
+.thin-scroll table .col-sticky-1 {
+  right: 2.75rem;
+}
+.thin-scroll table tbody .col-sticky {
   background: rgb(var(--surface));
 }
-.thin-scroll table tbody tr:hover td:last-child {
+.thin-scroll table tbody tr:hover .col-sticky {
   background: rgb(var(--row-hover));
 }
-.thin-scroll table thead th:last-child {
+.thin-scroll table thead .col-sticky {
   background: rgb(var(--thead));
   z-index: 11;
+}
+.thin-scroll table .col-edge {
+  box-shadow: inset 1px 0 0 rgb(var(--slate-200));
 }
 @media (max-width: 640px) {
   .thin-scroll table th,
@@ -452,5 +461,13 @@ button:disabled {
   .certificate-sheet {
     box-shadow: none !important;
     margin: 0 !important;
+  }
+}
+
+/* small screens: let the action columns scroll with the table instead of covering it */
+@media (max-width: 768px) {
+  .thin-scroll table .col-sticky {
+    position: static;
+    box-shadow: none;
   }
 }
