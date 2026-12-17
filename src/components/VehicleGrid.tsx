@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion } from "framer-motion";
 import {
   flexRender,
   getCoreRowModel,
@@ -39,14 +38,14 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5">
         <div className="relative w-full max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search vehicle no, documents, district, station, name…"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-100"
+            className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
           />
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -58,8 +57,8 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
       </div>
 
       <div className="thin-scroll min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[960px] border-collapse text-sm">
-          <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur">
+        <table className="w-full min-w-[1100px] border-collapse text-sm">
+          <thead className="sticky top-0 z-10">
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
                 {hg.headers.map((header) => {
@@ -69,7 +68,7 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
                     <th
                       key={header.id}
                       onClick={sortable ? header.column.getToggleSortingHandler() : undefined}
-                      className={`whitespace-nowrap border-b border-slate-200 px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 ${
+                      className={`whitespace-nowrap border-b border-slate-200 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500 ${
                         sortable ? "cursor-pointer select-none hover:text-slate-800" : ""
                       }`}
                     >
@@ -93,26 +92,20 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={columns.length} className="px-4 py-16 text-center">
+                <td colSpan={columns.length} style={{ position: "static" }} className="px-4 py-16 text-center">
                   <Inbox className="mx-auto h-8 w-8 text-slate-300" />
                   <p className="mt-2 text-sm text-slate-500">{emptyText}</p>
                 </td>
               </tr>
             ) : (
-              rows.map((row, i) => (
-                <motion.tr
-                  key={row.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.25, delay: Math.min(i, 12) * 0.025 }}
-                  className="border-b border-slate-100 transition-colors odd:bg-white even:bg-slate-50/50 hover:bg-indigo-50/60"
-                >
+              rows.map((row) => (
+                <tr key={row.id} className="border-b border-slate-100 bg-white transition-colors hover:bg-indigo-50/60">
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="whitespace-nowrap px-4 py-2.5 align-middle text-slate-700">
+                    <td key={cell.id} className="whitespace-nowrap px-3 py-1.5 align-middle text-[13px] text-slate-700">
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </td>
                   ))}
-                </motion.tr>
+                </tr>
               ))
             )}
           </tbody>

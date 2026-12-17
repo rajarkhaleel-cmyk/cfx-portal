@@ -42,16 +42,16 @@ export default function ConfirmModal({ title, message, confirmLabel, danger, req
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             placeholder={`Type ${requireText} to confirm`}
-            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-rose-400"
+            className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
           />
         )}
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {error && <p className="rounded-md bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
@@ -59,11 +59,11 @@ export default function ConfirmModal({ title, message, confirmLabel, danger, req
             type="button"
             onClick={run}
             disabled={busy || (!!requireText && typed.trim() !== requireText)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white shadow-sm disabled:opacity-60 ${
-              danger ? "bg-rose-600 hover:bg-rose-700" : "bg-emerald-600 hover:bg-emerald-700"
+            aria-busy={busy}
+            className={`btn ${
+              danger ? "bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800" : "btn-primary"
             }`}
           >
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             {confirmLabel}
           </button>
         </div>

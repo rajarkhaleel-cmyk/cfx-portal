@@ -33,28 +33,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-4">
-      <div className="pointer-events-none absolute -left-24 -top-24 h-96 w-96 animate-float rounded-full bg-indigo-500/30 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 h-[28rem] w-[28rem] animate-float-slow rounded-full bg-violet-500/25 blur-3xl" />
-      <div className="pointer-events-none absolute right-1/4 top-1/3 h-56 w-56 animate-float rounded-full bg-sky-400/20 blur-3xl" />
-
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[var(--cfx-side)] p-4">
       <motion.form
         onSubmit={onSubmit}
-        initial={{ opacity: 0, y: 28, scale: 0.97 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ type: "spring", stiffness: 220, damping: 22 }}
-        className="relative w-full max-w-sm space-y-5 rounded-3xl bg-white/95 p-7 shadow-2xl ring-1 ring-white/20 backdrop-blur"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.15 }}
+        className="relative w-full max-w-sm space-y-5 rounded-lg bg-white p-7 shadow-lg"
       >
         <div className="text-center">
-          <motion.div
-            initial={{ scale: 0.6, rotate: -12 }}
-            animate={{ scale: 1, rotate: 0 }}
-            transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
-            className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/40"
-          >
-            <ShieldCheck className="h-7 w-7 text-white" />
-          </motion.div>
-          <h1 className="mt-4 text-xl font-bold text-slate-900">CFX</h1>
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-md bg-indigo-600">
+            <ShieldCheck className="h-6 w-6 text-white" />
+          </div>
+          <h1 className="mt-3 text-lg font-semibold text-slate-900">CFX</h1>
           <p className="mt-1 text-sm text-slate-500">
             Sign in with your username and password
           </p>
@@ -85,13 +76,13 @@ export default function LoginPage() {
           />
         </div>
 
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {error && <p className="rounded-md bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
 
         <button
           disabled={loading}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/30 transition hover:brightness-110 disabled:opacity-60"
+          aria-busy={loading}
+          className="btn btn-primary w-full py-2.5"
         >
-          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
           Sign in
         </button>
 

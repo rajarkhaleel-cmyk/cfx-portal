@@ -10,7 +10,7 @@ const config: Config = {
        *   slate   -> warm stone surfaces + charcoal ink   (was cool blue-grey)
        *   indigo  -> sage green primary                   (was purple-blue)
        *   violet  -> same sage family (flattens old purple gradients)
-       *   rose    -> muted terracotta (destructive / error, restrained)
+       *   rose    -> professional red (destructive actions and errors only)
        *   amber   -> warm ochre (pending / warning)
        *   emerald -> softer verified green
        *   sky     -> muted teal-slate (info)
@@ -56,16 +56,16 @@ const config: Config = {
           950: "#10211A",
         },
         rose: {
-          50: "#FAF2EF",
-          100: "#F4E3DD",
-          200: "#E8C8BD",
-          300: "#D9A593",
-          400: "#C58570",
-          500: "#B0664E",
-          600: "#9A5440",
-          700: "#7F4333",
-          800: "#643528",
-          900: "#4D2A20",
+          50: "#FDF3F3",
+          100: "#FADFDF",
+          200: "#F3C0C0",
+          300: "#E99595",
+          400: "#DB6666",
+          500: "#CC4444",
+          600: "#B53030",
+          700: "#962727",
+          800: "#7A2222",
+          900: "#641F1F",
         },
         amber: {
           50: "#FAF5E8",
@@ -104,19 +104,21 @@ const config: Config = {
           900: "#253A41",
         },
       },
+      // Enterprise: tight, consistent corners (no pill-shaped cards)
       borderRadius: {
-        lg: "0.5rem",
-        xl: "0.625rem",
-        "2xl": "0.875rem",
-        "3xl": "1.125rem",
+        md: "0.25rem",
+        lg: "0.3125rem",
+        xl: "0.375rem",
+        "2xl": "0.5rem",
+        "3xl": "0.5rem",
       },
       boxShadow: {
         sm: "0 1px 2px 0 rgb(30 36 33 / 0.05)",
         DEFAULT: "0 1px 3px 0 rgb(30 36 33 / 0.07), 0 1px 2px -1px rgb(30 36 33 / 0.05)",
         md: "0 3px 8px -2px rgb(30 36 33 / 0.08), 0 2px 4px -2px rgb(30 36 33 / 0.05)",
-        lg: "0 8px 20px -6px rgb(30 36 33 / 0.12), 0 3px 8px -4px rgb(30 36 33 / 0.06)",
-        xl: "0 14px 30px -10px rgb(30 36 33 / 0.16), 0 6px 12px -6px rgb(30 36 33 / 0.07)",
-        "2xl": "0 24px 48px -14px rgb(30 36 33 / 0.22)",
+        lg: "0 4px 12px -4px rgb(30 36 33 / 0.12), 0 2px 4px -2px rgb(30 36 33 / 0.06)",
+        xl: "0 8px 20px -8px rgb(30 36 33 / 0.16), 0 3px 6px -3px rgb(30 36 33 / 0.07)",
+        "2xl": "0 12px 28px -10px rgb(30 36 33 / 0.2)",
       },
       fontFamily: {
         sans: ["var(--font-inter)", "ui-sans-serif", "system-ui", "sans-serif"],

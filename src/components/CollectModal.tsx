@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, PackageCheck } from "lucide-react";
+import { PackageCheck } from "lucide-react";
 import Modal from "./Modal";
 import SuggestInput from "./SuggestInput";
 
@@ -40,7 +40,7 @@ export default function CollectModal({ plates, suggestions, onSubmit, onClose }:
       onClose={onClose}
     >
       <form onSubmit={submit} className="space-y-4">
-        <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">
+        <p className="rounded-md bg-slate-50 p-3 text-sm text-slate-600">
           {plates.slice(0, 8).join(", ")}
           {plates.length > 8 ? ` and ${plates.length - 8} more` : ""}
         </p>
@@ -53,21 +53,22 @@ export default function CollectModal({ plates, suggestions, onSubmit, onClose }:
           maxLength={80}
           autoFocus
         />
-        {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
+        {error && <p className="rounded-md bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="btn btn-secondary"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60"
+            aria-busy={busy}
+            className="btn btn-primary"
           >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}
+            <PackageCheck className="h-4 w-4" />
             Confirm collected
           </button>
         </div>

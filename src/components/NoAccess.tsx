@@ -12,9 +12,9 @@ export default function NoAccess({ email }: { email: string }) {
     router.refresh();
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-900 to-indigo-950 p-6">
-      <div className="max-w-md rounded-3xl bg-white p-8 text-center shadow-2xl">
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-rose-100">
+    <main className="grid min-h-screen place-items-center bg-[var(--cfx-side)] p-6">
+      <div className="max-w-md rounded-lg bg-white p-8 text-center shadow-lg">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-md bg-rose-100">
           <ShieldOff className="h-7 w-7 text-rose-600" />
         </div>
         <h1 className="mt-4 text-xl font-bold text-slate-900">No access</h1>

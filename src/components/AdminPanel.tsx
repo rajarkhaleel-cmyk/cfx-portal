@@ -104,12 +104,12 @@ export default function AdminPanel({ adminName }: { adminName: string }) {
 
   const cards = stats
     ? [
-        { label: "Total records", value: stats.total, Icon: ClipboardList, tone: "from-indigo-500 to-violet-500" },
-        { label: "Pending", value: stats.pending, Icon: Truck, tone: "from-amber-400 to-orange-500" },
-        { label: "Verified", value: stats.verified, Icon: BadgeCheck, tone: "from-emerald-400 to-teal-500" },
-        { label: "Added today", value: stats.today, Icon: CalendarPlus, tone: "from-sky-400 to-blue-500" },
-        { label: "Last 7 days", value: stats.last7, Icon: Activity, tone: "from-fuchsia-400 to-pink-500" },
-        { label: "In recycle bin", value: stats.trash, Icon: Trash2, tone: "from-slate-400 to-slate-600" },
+        { label: "Total records", value: stats.total, Icon: ClipboardList, tone: "bg-slate-100 text-slate-600" },
+        { label: "Pending", value: stats.pending, Icon: Truck, tone: "bg-amber-100 text-amber-700" },
+        { label: "Verified", value: stats.verified, Icon: BadgeCheck, tone: "bg-emerald-100 text-emerald-700" },
+        { label: "Added today", value: stats.today, Icon: CalendarPlus, tone: "bg-slate-100 text-slate-600" },
+        { label: "Last 7 days", value: stats.last7, Icon: Activity, tone: "bg-slate-100 text-slate-600" },
+        { label: "In recycle bin", value: stats.trash, Icon: Trash2, tone: "bg-slate-100 text-slate-600" },
       ]
     : [];
 
@@ -120,29 +120,29 @@ export default function AdminPanel({ adminName }: { adminName: string }) {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <header className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-slate-900 to-indigo-950 px-4 py-4 text-white sm:px-8">
+    <div className="min-h-screen bg-[var(--cfx-bg)]">
+      <header className="flex flex-wrap items-center justify-between gap-3 bg-[var(--cfx-side)] px-4 py-4 text-white sm:px-8">
         <div>
-          <p className="text-xs uppercase tracking-widest text-indigo-200/70">Super Admin</p>
+          <p className="text-xs uppercase tracking-widest text-emerald-100/60">Super Admin</p>
           <h1 className="text-xl font-semibold">Admin Panel</h1>
-          <p className="text-xs text-indigo-200/70">Signed in as {adminName}</p>
+          <p className="text-xs text-emerald-100/60">Signed in as {adminName}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20"
+            className="inline-flex items-center gap-2 rounded-md bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20 active:bg-white/25"
           >
             <ArrowLeft className="h-4 w-4" /> CFX
           </Link>
           <button
             onClick={() => void load()}
-            className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20"
+            className="inline-flex items-center gap-2 rounded-md bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20 active:bg-white/25"
           >
             <RefreshCw className="h-4 w-4" /> Refresh
           </button>
           <button
             onClick={signOut}
-            className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20"
+            className="inline-flex items-center gap-2 rounded-md bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20 active:bg-white/25"
           >
             <LogOut className="h-4 w-4" /> Sign out
           </button>
@@ -179,24 +179,21 @@ export default function AdminPanel({ adminName }: { adminName: string }) {
         {section === "monitor" && stats && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-              {cards.map(({ label, value, Icon, tone }, i) => (
-                <motion.div
+              {cards.map(({ label, value, Icon, tone }) => (
+                <div
                   key={label}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="flex items-center gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70"
+                  className="flex h-[68px] items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5"
                 >
-                  <div className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br ${tone} text-white shadow`}>
-                    <Icon className="h-5 w-5" />
+                  <div className={`grid h-9 w-9 place-items-center rounded-md ${tone}`}>
+                    <Icon className="h-[18px] w-[18px]" />
                   </div>
                   <div>
-                    <p className="text-2xl font-bold tabular-nums text-slate-900">
+                    <p className="text-xl font-semibold leading-6 tabular-nums text-slate-900">
                       <AnimatedNumber value={value} />
                     </p>
                     <p className="text-xs font-medium text-slate-500">{label}</p>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
 
@@ -353,7 +350,7 @@ export default function AdminPanel({ adminName }: { adminName: string }) {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 12 }}
-            className={`fixed bottom-5 right-5 z-[60] max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${
+            className={`fixed bottom-4 right-4 z-[60] max-w-sm rounded-md px-4 py-2.5 text-sm font-medium text-white shadow-lg ${
               toast.kind === "ok" ? "bg-emerald-600" : "bg-rose-600"
             }`}
           >

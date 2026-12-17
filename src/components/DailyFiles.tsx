@@ -49,24 +49,20 @@ export default function DailyFiles({ vehicles, today, onOpen }: Props) {
         Every entry is filed under the date it was logged. Open a day to see its working, pending and verified records.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {folders.map((f, i) => {
+        {folders.map((f) => {
           const active = f.date === today;
           const pct = f.total ? Math.round((f.verified / f.total) * 100) : 0;
           return (
-            <motion.button
+            <button
               key={f.date}
               type="button"
               onClick={() => onOpen(f.date)}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i, 12) * 0.03 }}
-              whileHover={{ y: -2 }}
-              className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md"
+              className="rounded-lg border border-slate-200 bg-white p-3.5 text-left transition hover:border-indigo-300 hover:bg-slate-50 active:bg-slate-100"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <span
-                    className={`grid h-10 w-10 place-items-center rounded-xl ${
+                    className={`grid h-9 w-9 place-items-center rounded-md ${
                       active ? "bg-indigo-100 text-indigo-600" : "bg-slate-100 text-slate-500"
                     }`}
                   >
@@ -100,17 +96,12 @@ export default function DailyFiles({ vehicles, today, onOpen }: Props) {
                 </div>
               </div>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                <motion.div
-                  className="h-full rounded-full bg-emerald-500"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.6 }}
-                />
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${pct}%` }} />
               </div>
               <p className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-500">
                 <CalendarDays className="h-3 w-3" /> {f.total} record{f.total === 1 ? "" : "s"} · {pct}% verified
               </p>
-            </motion.button>
+            </button>
           );
         })}
       </div>
