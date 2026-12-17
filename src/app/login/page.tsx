@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeSwitcher from "@/components/ThemeSwitcher";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -33,7 +34,11 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[var(--cfx-side)] p-4">
+    <main className="relative grid min-h-screen place-items-center overflow-hidden auth-surface p-4">
+      <div className="absolute right-4 top-4">
+        <ThemeSwitcher onSide />
+      </div>
+
       <motion.form
         onSubmit={onSubmit}
         initial={{ opacity: 0 }}

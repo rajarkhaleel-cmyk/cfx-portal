@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeSwitcher from "./ThemeSwitcher";
 import { useRouter } from "next/navigation";
 import { LogOut, ShieldOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -12,7 +13,10 @@ export default function NoAccess({ email }: { email: string }) {
     router.refresh();
   }
   return (
-    <main className="grid min-h-screen place-items-center bg-[var(--cfx-side)] p-6">
+    <main className="relative grid min-h-screen place-items-center auth-surface p-6">
+      <div className="absolute right-4 top-4">
+        <ThemeSwitcher onSide />
+      </div>
       <div className="max-w-md rounded-lg bg-white p-8 text-center shadow-lg">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-md bg-rose-100">
           <ShieldOff className="h-7 w-7 text-rose-600" />
@@ -24,7 +28,7 @@ export default function NoAccess({ email }: { email: string }) {
         </p>
         <button
           onClick={signOut}
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
+          className="btn btn-primary mt-6 px-5 py-2.5"
         >
           <LogOut className="h-4 w-4" /> Sign out
         </button>

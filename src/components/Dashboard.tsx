@@ -52,6 +52,7 @@ import ConfirmModal from "./ConfirmModal";
 import DailyFiles from "./DailyFiles";
 import ExportDialog from "./ExportDialog";
 import AnimatedNumber from "./AnimatedNumber";
+import ThemeSwitcher from "./ThemeSwitcher";
 import { buildColumns, buildCollectionColumns, type TabKey } from "./columns";
 import CollectModal from "./CollectModal";
 import RequestCollectionModal from "./RequestCollectionModal";
@@ -103,6 +104,10 @@ type Dialog =
 const todayIso = () =>
   new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
 
+/** Calendar day (Karachi) of a timestamp, YYYY-MM-DD */
+const dayOf = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Karachi" });
+
 export default function Dashboard({ profile, initialVehicles }: Props) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -119,6 +124,13 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /** One handler for the sidebar, the tab bar and the KPI cards, so filtering always stays consistent. */
+  const goTab = (t: TabKey, date: string | null = null) => {
+    setTab(t);
+    setActiveDate(date);
+    setDrawer(false);
+  };
 
   const flash = useCallback((kind: "ok" | "err", text: string) => {
     setToast({ kind, text });
@@ -375,8 +387,11 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
       passed: vehicles.filter((v) => v.status === "passed").length,
       awaiting: vehicles.filter((v) => v.status === "passed" && v.collection_status !== "collected").length,
       today: vehicles.filter((v) => v.date_of_entry === today).length,
+      verifiedToday: vehicles.filter((v) => v.verified_at && dayOf(v.verified_at) === today).length,
+      collectedToday: vehicles.filter((v) => v.collected_at && dayOf(v.collected_at) === today).length,
+      mineToday: vehicles.filter((v) => v.date_of_entry === today && v.created_by === profile.id).length,
     };
-  }, [vehicles]);
+  }, [vehicles, profile.id]);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -465,23 +480,89 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
     [tab, verifier, busyId, profile.id, profile.role, suggest]
   );
 
-  const stats = [
-    { label: "Total records", value: counts.total, Icon: FolderArchive, tone: "bg-slate-100 text-slate-600" },
-    { label: "Working", value: counts.draft, Icon: ClipboardList, tone: "bg-slate-100 text-slate-600" },
-    { label: "Pending", value: counts.pending, Icon: Truck, tone: "bg-amber-100 text-amber-700" },
-    { label: "Verified", value: counts.passed, Icon: BadgeCheck, tone: "bg-emerald-100 text-emerald-700" },
-    { label: "Added today", value: counts.today, Icon: CalendarPlus, tone: "bg-slate-100 text-slate-600" },
+  const today = todayIso();
+  const stats: {
+    label: string;
+    value: number;
+    Icon: typeof Truck;
+    tone: string;
+    hint: string;
+    active: boolean;
+    go: () => void;
+  }[] = [
+    {
+      label: "Total records",
+      value: counts.total,
+      Icon: FolderArchive,
+      tone: "bg-slate-100 text-slate-600",
+      hint: "Open Daily Files",
+      active: tab === "daily" && !activeDate,
+      go: () => goTab("daily"),
+    },
+    {
+      label: "Working",
+      value: counts.draft,
+      Icon: ClipboardList,
+      tone: "bg-slate-100 text-slate-600",
+      hint: "Open Working",
+      active: tab === "draft",
+      go: () => goTab("draft"),
+    },
+    {
+      label: "Pending",
+      value: counts.pending,
+      Icon: Truck,
+      tone: "bg-amber-100 text-amber-700",
+      hint: "Open Pending",
+      active: tab === "pending",
+      go: () => goTab("pending"),
+    },
+    {
+      label: "Verified",
+      value: counts.passed,
+      Icon: BadgeCheck,
+      tone: "bg-emerald-100 text-emerald-700",
+      hint: "Open Verified",
+      active: tab === "passed",
+      go: () => goTab("passed"),
+    },
+    {
+      label: "Added today",
+      value: counts.today,
+      Icon: CalendarPlus,
+      tone: "bg-slate-100 text-slate-600",
+      hint: "Open today's Daily File",
+      active: tab === "daily" && activeDate === today,
+      go: () => goTab("daily", today),
+    },
+  ];
+
+  /** Today's output and the verification requests waiting, for every role. */
+  const todayItems: { label: string; value: number; Icon: typeof Truck; go: () => void; hint: string }[] = [
+    ...(profile.role === "assistant"
+      ? [{ label: "Entered by you today", value: counts.mineToday, Icon: ClipboardList, go: () => goTab("daily", today), hint: "Open today's Daily File" }]
+      : []),
+    { label: "Entered today", value: counts.today, Icon: CalendarPlus, go: () => goTab("daily", today), hint: "Open today's Daily File" },
+    { label: "Verified today", value: counts.verifiedToday, Icon: BadgeCheck, go: () => goTab("passed"), hint: "Open Verified" },
+    { label: "Collected today", value: counts.collectedToday, Icon: PackageCheck, go: () => goTab("collection"), hint: "Open Collection Box" },
+    {
+      label: verifier ? "Requests awaiting verification" : "Requests with inspector",
+      value: counts.pending,
+      Icon: Send,
+      go: () => goTab("pending"),
+      hint: "Open Pending",
+    },
   ];
 
   const nav = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
+      <div className="side-border flex items-center gap-3 border-b px-4 py-4">
         <div className="grid h-9 w-9 place-items-center rounded-md bg-indigo-600">
           <ShieldCheck className="h-[18px] w-[18px] text-white" />
         </div>
         <div>
-          <p className="text-[15px] font-semibold leading-tight tracking-wide text-white">CFX</p>
-          <p className="text-[11px] text-emerald-100/60">Document verification portal</p>
+          <p className="text-[15px] font-semibold leading-tight tracking-wide">CFX</p>
+          <p className="side-muted text-[11px]">Document verification portal</p>
         </div>
       </div>
 
@@ -491,17 +572,9 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
           return (
             <button
               key={t}
-              onClick={() => {
-                setTab(t);
-                setActiveDate(null);
-                setDrawer(false);
-              }}
+              onClick={() => goTab(t)}
               aria-current={active ? "page" : undefined}
-              className={`relative flex h-9 w-full items-center justify-between rounded-md border-l-2 px-3 text-[13px] font-medium ${
-                active
-                  ? "border-emerald-300 bg-[var(--cfx-side-active)] text-white"
-                  : "border-transparent text-emerald-50/70 hover:bg-[var(--cfx-side-hover)] hover:text-white active:bg-[var(--cfx-side-active)]"
-              }`}
+              className="side-link"
             >
               <span className="flex items-center gap-2.5">
                 {(() => {
@@ -510,13 +583,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                 })()}
                 {TAB_LABELS[t]}
               </span>
-              <span
-                className={`min-w-[1.5rem] rounded px-1.5 py-0.5 text-center text-[11px] tabular-nums ${
-                  active ? "bg-white/15 text-white" : "bg-white/10 text-emerald-50/80"
-                }`}
-              >
-                {countFor(t)}
-              </span>
+              <span className="side-count">{countFor(t)}</span>
             </button>
           );
         })}
@@ -524,7 +591,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         {profile.role === "admin" && (
           <Link
             href="/admin"
-            className="flex h-9 w-full items-center gap-2.5 rounded-md border-l-2 border-transparent px-3 text-[13px] font-medium text-emerald-50/70 hover:bg-[var(--cfx-side-hover)] hover:text-white active:bg-[var(--cfx-side-active)]"
+            className="side-link" style={{ justifyContent: "flex-start" }}
           >
             <Settings2 className="h-4 w-4" /> Admin Panel
           </Link>
@@ -533,7 +600,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         {profile.role === "inspector" && (
           <Link
             href="/team"
-            className="flex h-9 w-full items-center gap-2.5 rounded-md border-l-2 border-transparent px-3 text-[13px] font-medium text-emerald-50/70 hover:bg-[var(--cfx-side-hover)] hover:text-white active:bg-[var(--cfx-side-active)]"
+            className="side-link" style={{ justifyContent: "flex-start" }}
           >
             <Users className="h-4 w-4" /> My Team
           </Link>
@@ -552,13 +619,11 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
         </div>
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        <p className="truncate text-[13px] font-medium text-white">{displayName}</p>
-        <p className="mt-0.5 text-xs capitalize text-emerald-100/60">{profile.role}</p>
-        <button
-          onClick={signOut}
-          className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-md bg-white/10 py-1.5 text-xs font-medium text-white hover:bg-white/20 active:bg-white/25"
-        >
+      <div className="side-border border-t p-3">
+        <p className="truncate text-[13px] font-medium">{displayName}</p>
+        <p className="side-muted mt-0.5 text-xs capitalize">{profile.role}</p>
+        <ThemeSwitcher variant="labelled" onSide className="mt-2.5 w-full [&>button]:flex-1" />
+        <button onClick={signOut} className="side-btn mt-2">
           <LogOut className="h-3.5 w-3.5" /> Sign out
         </button>
       </div>
@@ -568,7 +633,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 bg-[var(--cfx-side)] lg:block">
+      <aside className="side-surface side-border hidden w-60 shrink-0 border-r lg:block">
         {nav}
       </aside>
 
@@ -584,7 +649,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
               onClick={() => setDrawer(false)}
             />
             <motion.aside
-              className="fixed inset-y-0 left-0 z-50 w-64 bg-[var(--cfx-side)] lg:hidden"
+              className="side-surface fixed inset-y-0 left-0 z-50 w-64 lg:hidden"
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
@@ -593,7 +658,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
               <button
                 onClick={() => setDrawer(false)}
                 aria-label="Close menu"
-                className="absolute right-3 top-3.5 rounded-md p-1.5 text-white/70 hover:bg-white/10 active:bg-white/20"
+                className="side-muted absolute right-3 top-3.5 rounded-md p-1.5 hover:bg-white/10 active:bg-white/20"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -623,19 +688,30 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
               </p>
             </div>
           </div>
-          <button onClick={() => setDialog({ kind: "new" })} className="btn btn-primary">
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">New Entry</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeSwitcher />
+            <button onClick={() => setDialog({ kind: "new" })} className="btn btn-primary">
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">New Entry</span>
+            </button>
+          </div>
         </header>
 
         <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-3 sm:p-5">
-          {/* Statistics */}
+          {/* Statistics: each card is a button that opens its tab (same handler as the sidebar and tab bar) */}
           <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
-            {stats.map(({ label, value, Icon, tone }) => (
-              <div
+            {stats.map(({ label, value, Icon, tone, hint, active, go }) => (
+              <button
                 key={label}
-                className="flex h-[68px] items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5"
+                type="button"
+                onClick={go}
+                aria-pressed={active}
+                title={hint}
+                className={`flex h-[68px] w-full cursor-pointer items-center gap-3 rounded-lg border bg-white px-3.5 text-left transition-shadow hover:shadow-md active:shadow-sm ${
+                  active
+                    ? "border-indigo-600 ring-1 ring-indigo-600"
+                    : "border-slate-200 hover:border-indigo-400"
+                }`}
               >
                 <div className={`grid h-9 w-9 shrink-0 place-items-center rounded-md ${tone}`}>
                   <Icon className="h-[18px] w-[18px]" />
@@ -646,7 +722,28 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                   </p>
                   <p className="truncate text-xs font-medium text-slate-500">{label}</p>
                 </div>
-              </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Daily work and incoming requests */}
+          <div
+            className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5"
+            aria-label="Today's work and requests"
+          >
+            <span className="px-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Today</span>
+            {todayItems.map(({ label, value, Icon, go, hint }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={go}
+                title={hint}
+                className="inline-flex items-center gap-2 rounded-md px-2.5 py-1 text-[13px] text-slate-600 hover:bg-slate-100 active:bg-slate-200"
+              >
+                <Icon className="h-3.5 w-3.5 text-slate-400" />
+                <span className="font-semibold tabular-nums text-slate-900">{value.toLocaleString("en-US")}</span>
+                <span>{label}</span>
+              </button>
             ))}
           </div>
 
@@ -658,10 +755,7 @@ export default function Dashboard({ profile, initialVehicles }: Props) {
                   key={t}
                   role="tab"
                   aria-selected={tab === t}
-                  onClick={() => {
-                    setTab(t);
-                    setActiveDate(null);
-                  }}
+                  onClick={() => goTab(t)}
                   className={`relative whitespace-nowrap rounded-t-md px-3.5 py-2 text-[13px] font-medium ${
                     tab === t
                       ? "text-indigo-700"

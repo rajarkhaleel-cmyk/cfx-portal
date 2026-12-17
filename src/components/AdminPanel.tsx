@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeSwitcher from "./ThemeSwitcher";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -121,28 +122,29 @@ export default function AdminPanel({ adminName }: { adminName: string }) {
 
   return (
     <div className="min-h-screen bg-[var(--cfx-bg)]">
-      <header className="flex flex-wrap items-center justify-between gap-3 bg-[var(--cfx-side)] px-4 py-4 text-white sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 side-surface side-border border-b px-4 py-4 sm:px-8">
         <div>
-          <p className="text-xs uppercase tracking-widest text-emerald-100/60">Super Admin</p>
+          <p className="text-xs uppercase tracking-widest side-muted">Super Admin</p>
           <h1 className="text-xl font-semibold">Admin Panel</h1>
-          <p className="text-xs text-emerald-100/60">Signed in as {adminName}</p>
+          <p className="text-xs side-muted">Signed in as {adminName}</p>
         </div>
         <div className="flex items-center gap-2">
+          <ThemeSwitcher onSide />
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-md bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20 active:bg-white/25"
+            className="inline-flex items-center gap-2 side-chip px-3.5 py-2 text-sm font-medium"
           >
             <ArrowLeft className="h-4 w-4" /> CFX
           </Link>
           <button
             onClick={() => void load()}
-            className="inline-flex items-center gap-2 rounded-md bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20 active:bg-white/25"
+            className="inline-flex items-center gap-2 side-chip px-3.5 py-2 text-sm font-medium"
           >
             <RefreshCw className="h-4 w-4" /> Refresh
           </button>
           <button
             onClick={signOut}
-            className="inline-flex items-center gap-2 rounded-md bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20 active:bg-white/25"
+            className="inline-flex items-center gap-2 side-chip px-3.5 py-2 text-sm font-medium"
           >
             <LogOut className="h-4 w-4" /> Sign out
           </button>

@@ -11,22 +11,18 @@
    utilities cannot reach (focus, scrollbars, print).
    ========================================================================== */
 :root {
-  --cfx-bg: #f4f3ef; /* very light warm grey page */
-  --cfx-surface: #ffffff; /* workspace, table, dialogs */
-  --cfx-border: #dedbd2; /* subtle grey border */
-  --cfx-border-soft: #ebe9e2;
-  --cfx-ink: #1e2421;
-  --cfx-ink-soft: #6a6a62;
-  --cfx-side: #16231c; /* deep forest charcoal sidebar */
-  --cfx-side-hover: #1f3028;
-  --cfx-side-active: #284236;
-  --cfx-green: #2f5d46; /* primary */
-  --cfx-green-hover: #264c39;
-  --cfx-green-active: #1f3d2e;
-  --cfx-green-soft: #e6eee8;
-  --cfx-amber: #b8862f; /* Pending */
-  --cfx-red: #b53030; /* destructive / error only */
-  --cfx-red-soft: #fdf3f3;
+  --cfx-bg: rgb(var(--page));
+  --cfx-surface: rgb(var(--surface));
+  --cfx-border: rgb(var(--slate-200));
+  --cfx-border-soft: rgb(var(--slate-100));
+  --cfx-ink: rgb(var(--slate-900));
+  --cfx-ink-soft: rgb(var(--slate-500));
+  --cfx-side: rgb(var(--side-bg));
+  --cfx-green: rgb(var(--indigo-600));
+  --cfx-green-hover: rgb(var(--indigo-700));
+  --cfx-green-active: rgb(var(--indigo-800));
+  --cfx-red: rgb(var(--rose-600));
+  --cfx-red-soft: rgb(var(--rose-50));
   --cfx-radius: 0.375rem;
   --cfx-row-h: 2.5rem;
 }
@@ -40,11 +36,149 @@ body {
   background: var(--cfx-bg);
   color: var(--cfx-ink);
   text-rendering: optimizeLegibility;
+  transition: background-color 120ms, color 120ms;
 }
 
 ::selection {
-  background: #c6d8cb;
+  background: rgb(var(--indigo-200));
   color: var(--cfx-ink);
+}
+
+/* ---- theme surfaces: "white" follows the active theme (Tailwind's bg-white is a fixed colour) ---- */
+.bg-white,
+.focus\:bg-white:focus,
+.hover\:bg-white:hover {
+  background-color: rgb(var(--surface));
+}
+input,
+select,
+textarea {
+  color: var(--cfx-ink);
+}
+input::placeholder,
+textarea::placeholder {
+  color: rgb(var(--slate-400));
+}
+select option {
+  background: rgb(var(--surface));
+  color: var(--cfx-ink);
+}
+
+/* ---- sidebar / dark app headers: colours come from the theme ---- */
+.side-surface {
+  background: rgb(var(--side-bg));
+  color: rgb(var(--side-fg));
+}
+.side-muted {
+  color: rgb(var(--side-muted));
+}
+.side-border.border,
+.side-border.border-b,
+.side-border.border-t,
+.side-border.border-r {
+  border-color: rgb(var(--side-border));
+}
+.side-border {
+  border-color: rgb(var(--side-border));
+}
+.side-link {
+  display: flex;
+  height: 2.25rem;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  border-left: 2px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: rgb(var(--side-muted));
+}
+.side-link:hover {
+  background: rgb(var(--side-hover));
+  color: rgb(var(--side-fg));
+}
+.side-link:active {
+  background: rgb(var(--side-active));
+}
+.side-link[aria-current="page"] {
+  border-left-color: rgb(var(--side-accent));
+  background: rgb(var(--side-active));
+  color: rgb(var(--side-fg));
+}
+.side-count {
+  min-width: 1.5rem;
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.375rem;
+  text-align: center;
+  font-size: 0.6875rem;
+  background: rgb(var(--side-fg) / 0.1);
+  font-variant-numeric: tabular-nums;
+}
+.side-link[aria-current="page"] .side-count {
+  background: rgb(var(--side-fg) / 0.16);
+}
+.side-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.375rem;
+  background: rgb(var(--side-fg) / 0.08);
+  padding: 0.375rem 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: rgb(var(--side-fg));
+}
+.side-btn:hover {
+  background: rgb(var(--side-fg) / 0.14);
+}
+.side-btn:active {
+  background: rgb(var(--side-fg) / 0.2);
+}
+.side-chip {
+  border-radius: 0.375rem;
+  background: rgb(var(--side-fg) / 0.08);
+  color: rgb(var(--side-fg));
+}
+.side-chip:hover {
+  background: rgb(var(--side-fg) / 0.14);
+}
+.side-chip:active {
+  background: rgb(var(--side-fg) / 0.2);
+}
+.auth-surface {
+  background: rgb(var(--auth-bg));
+}
+
+/* dark theme: solid green buttons stay dark enough for white labels */
+[data-theme="dark"] {
+  --cfx-green-hover: rgb(var(--indigo-500));
+  --cfx-green-active: rgb(var(--indigo-400));
+}
+[data-theme="dark"] .bg-indigo-700,
+[data-theme="dark"] .hover\:bg-indigo-700:hover {
+  background-color: rgb(var(--indigo-500));
+}
+[data-theme="dark"] .bg-emerald-700,
+[data-theme="dark"] .hover\:bg-emerald-700:hover {
+  background-color: rgb(var(--emerald-500));
+}
+[data-theme="dark"] .bg-rose-700,
+[data-theme="dark"] .hover\:bg-rose-700:hover {
+  background-color: rgb(var(--rose-500));
+}
+
+/* dark theme: tinted-text on tinted-bg pairs keep their contrast */
+[data-theme="dark"] .text-indigo-700,
+[data-theme="dark"] .text-indigo-600 {
+  color: rgb(var(--indigo-700));
+}
+[data-theme="dark"] .bg-slate-950\/50,
+[data-theme="dark"] .bg-slate-950\/60 {
+  background-color: rgb(0 0 0 / 0.6);
 }
 
 /* ---- numerals: counts, dates, vehicle numbers and inputs line up in columns ---- */
@@ -68,7 +202,7 @@ textarea:focus-visible {
   outline: none;
 }
 aside :focus-visible {
-  outline-color: #9fbda9;
+  outline-color: rgb(var(--side-accent));
 }
 button:not(:disabled),
 [role="tab"],
@@ -140,27 +274,27 @@ button:disabled {
     background: var(--cfx-green-active);
   }
   .btn-secondary {
-    background: #fff;
-    color: #3d3f3a;
-    border-color: var(--cfx-border);
+    background: rgb(var(--surface));
+    color: rgb(var(--btn2-fg));
+    border-color: rgb(var(--btn2-border));
   }
   .btn-secondary:hover:not(:disabled) {
-    background: #f4f3ef;
-    border-color: #c9c5b8;
+    background: rgb(var(--btn2-hover));
+    border-color: rgb(var(--slate-400));
   }
   .btn-secondary:active:not(:disabled) {
-    background: #ebe9e2;
+    background: rgb(var(--btn2-active));
   }
   .btn-pending {
-    background: #faf5e8;
-    color: #7a5622;
-    border-color: #ead395;
+    background: rgb(var(--amber-50));
+    color: rgb(var(--amber-700));
+    border-color: rgb(var(--amber-200));
   }
   .btn-pending:hover:not(:disabled) {
-    background: #f4e8c8;
+    background: rgb(var(--amber-100));
   }
   .btn-pending:active:not(:disabled) {
-    background: #eddcab;
+    background: rgb(var(--amber-200));
   }
   .btn:disabled {
     opacity: 0.45;
@@ -206,8 +340,9 @@ button:disabled {
 /* ---- records table: compact, readable, contained scroll (thousands of rows) ---- */
 .thin-scroll {
   overscroll-behavior: contain;
+  scroll-behavior: smooth;
   scrollbar-width: thin;
-  scrollbar-color: #cfcabc transparent;
+  scrollbar-color: rgb(var(--scroll-thumb)) transparent;
   scrollbar-gutter: stable;
 }
 .thin-scroll::-webkit-scrollbar {
@@ -215,17 +350,17 @@ button:disabled {
   width: 10px;
 }
 .thin-scroll::-webkit-scrollbar-thumb {
-  background: #cfcabc;
+  background: rgb(var(--scroll-thumb));
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 .thin-scroll::-webkit-scrollbar-thumb:hover {
-  background: #a39d8f;
+  background: rgb(var(--scroll-thumb-hover));
   background-clip: content-box;
 }
 .thin-scroll table thead th {
-  background: #f1efe9;
+  background: rgb(var(--thead));
   color: var(--cfx-ink-soft);
   box-shadow: inset 0 -1px 0 var(--cfx-border);
 }
@@ -233,7 +368,7 @@ button:disabled {
   height: var(--cfx-row-h);
 }
 .thin-scroll table tbody tr:hover {
-  background: #eef3ef;
+  background: rgb(var(--row-hover));
 }
 /* last column (Verification) stays reachable while scrolling sideways */
 .thin-scroll table th:last-child,
@@ -244,13 +379,13 @@ button:disabled {
   box-shadow: inset 1px 0 0 var(--cfx-border-soft);
 }
 .thin-scroll table tbody td:last-child {
-  background: #fff;
+  background: rgb(var(--surface));
 }
 .thin-scroll table tbody tr:hover td:last-child {
-  background: #eef3ef;
+  background: rgb(var(--row-hover));
 }
 .thin-scroll table thead th:last-child {
-  background: #f1efe9;
+  background: rgb(var(--thead));
   z-index: 11;
 }
 @media (max-width: 640px) {
@@ -267,7 +402,7 @@ button:disabled {
   margin-left: 0.625rem;
   background: transparent;
   color: var(--cfx-red);
-  border: 1px solid #f3c0c0;
+  border: 1px solid rgb(var(--rose-200));
   box-shadow: none;
 }
 [data-variant="danger"]::before {
@@ -281,10 +416,10 @@ button:disabled {
 }
 [data-variant="danger"]:hover:not(:disabled) {
   background: var(--cfx-red-soft);
-  border-color: #e99595;
+  border-color: rgb(var(--rose-300));
 }
 [data-variant="danger"]:active:not(:disabled) {
-  background: #fadfdf;
+  background: rgb(var(--rose-100));
 }
 [data-variant="danger"]:focus-visible {
   outline-color: var(--cfx-red);

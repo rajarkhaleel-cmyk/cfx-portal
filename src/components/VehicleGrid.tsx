@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
+  getPaginationRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
@@ -11,6 +12,9 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown, Inbox, Search } from "lucide-react";
 import type { Vehicle } from "@/types/database";
+import Pagination, { PAGE_SIZES } from "./Pagination";
+
+const SIZE_KEY = "cfx-page-size";
 
 interface Props {
   data: Vehicle[];
@@ -25,16 +29,55 @@ interface Props {
 export default function VehicleGrid({ data, columns, emptyText, search, onSearchChange, actions }: Props) {
   const [sorting, setSorting] = useState<SortingState>([{ id: "id", desc: true }]);
 
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageSize, setPageSize] = useState<number>(50);
+  const scroller = useRef<HTMLDivElement>(null);
+
+  // remembered page size (per browser)
+  useEffect(() => {
+    try {
+      const n = Number(localStorage.getItem(SIZE_KEY));
+      if ((PAGE_SIZES as readonly number[]).includes(n)) setPageSize(n);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const table = useReactTable({
     data,
     columns,
-    state: { sorting },
+    state: { sorting, pagination: { pageIndex, pageSize } },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    // live refreshes replace `data` often: keep the reader on the same page
+    autoResetPageIndex: false,
   });
 
+  const total = data.length;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const rows = table.getRowModel().rows;
+
+  // searching / sorting starts from page 1; shrinking data (delete, filter) never leaves an empty page
+  useEffect(() => setPageIndex(0), [search, sorting]);
+  useEffect(() => {
+    if (pageIndex > pageCount - 1) setPageIndex(pageCount - 1);
+  }, [pageIndex, pageCount]);
+
+  const goPage = (p: number) => {
+    setPageIndex(Math.min(Math.max(0, p), pageCount - 1));
+    scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const changeSize = (n: number) => {
+    setPageSize(n);
+    setPageIndex(0);
+    try {
+      localStorage.setItem(SIZE_KEY, String(n));
+    } catch {
+      /* ignore */
+    }
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -50,13 +93,13 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <span className="hidden text-xs text-slate-500 sm:inline">
-            {rows.length} row{rows.length === 1 ? "" : "s"}
+            {total.toLocaleString("en-US")} row{total === 1 ? "" : "s"}
           </span>
           {actions}
         </div>
       </div>
 
-      <div className="thin-scroll min-h-0 flex-1 overflow-auto">
+      <div ref={scroller} className="thin-scroll min-h-0 flex-1 overflow-auto">
         <table className="w-full min-w-[1100px] border-collapse text-sm">
           <thead className="sticky top-0 z-10">
             {table.getHeaderGroups().map((hg) => (
@@ -111,6 +154,15 @@ export default function VehicleGrid({ data, columns, emptyText, search, onSearch
           </tbody>
         </table>
       </div>
+
+      <Pagination
+        page={pageIndex}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        total={total}
+        onPage={goPage}
+        onPageSize={changeSize}
+      />
     </div>
   );
 }

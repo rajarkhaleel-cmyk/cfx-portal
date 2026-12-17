@@ -25,7 +25,7 @@ export default async function CertificatePage({
   if (!vehicle || !vehicle.certificate_no) notFound();
 
   return (
-    <div className="min-h-screen bg-gray-300 print:bg-white">
+    <div className="theme-lock min-h-screen bg-gray-300 print:bg-white">
       <PrintButton />
       <div className="py-6 print:py-0">
         <Certificate vehicle={vehicle} />
