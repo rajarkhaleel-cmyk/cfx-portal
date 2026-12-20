@@ -471,3 +471,33 @@ button:disabled {
     box-shadow: none;
   }
 }
+
+/* ---- table & card polish (CSS only; no markup or data changes) ---- */
+.thin-scroll table thead th {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.thin-scroll table thead {
+  box-shadow: 0 1px 0 var(--cfx-border), 0 2px 6px -4px rgb(var(--slate-900) / 0.18);
+}
+.thin-scroll table tbody tr:focus-within {
+  background: rgb(var(--row-hover));
+}
+.thin-scroll table tbody tr:nth-child(even):not(:hover) {
+  background: rgb(var(--slate-50) / 0.55);
+}
+.thin-scroll table tbody tr:nth-child(even):not(:hover) .col-sticky {
+  background: rgb(var(--surface));
+}
+.badge {
+  border-radius: 999px;
+}
+.side-link[aria-current="page"] {
+  box-shadow: inset 0 0 0 1px rgb(var(--side-fg) / 0.06);
+}
+@media (hover: hover) {
+  a.group:hover,
+  a.group:focus-visible {
+    border-color: rgb(var(--indigo-500));
+  }
+}

@@ -41,11 +41,24 @@ const Shape = ({ kind, className }: { kind: "circle" | "triangle" | "dot" | "squ
   return <span className={`block h-3 w-3 rounded-full border-2 border-current ${className}`} />;
 };
 
+interface Crumb {
+  label: string;
+  href?: string;
+}
+
 interface Meta {
   title: string;
-  crumbs: string[];
+  crumbs: Crumb[];
   count?: number;
 }
+
+const initials = (name: string) =>
+  name
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("") || "U";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || "/";
@@ -85,15 +98,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   ];
 
   const meta: Meta = (() => {
-    if (pathname === "/") return { title: "Dashboard", crumbs: ["CFX Portal", "Dashboard"] };
-    if (pathname.startsWith("/working")) return { title: `Working Records (${fmt(counts.draft)})`, crumbs: ["Records", "Working"], count: counts.draft };
-    if (pathname.startsWith("/pending")) return { title: `Pending Records (${fmt(counts.pending)})`, crumbs: ["Records", "Pending"], count: counts.pending };
-    if (pathname.startsWith("/verified")) return { title: `Verified Records (${fmt(counts.passed)})`, crumbs: ["Records", "Verified"], count: counts.passed };
-    if (pathname.startsWith("/collection-box")) return { title: `Collection Box (${fmt(counts.passed)})`, crumbs: ["Records", "Collection Box"] };
-    if (pathname.startsWith("/daily-files")) return { title: `Daily Files — All Records (${fmt(counts.total)})`, crumbs: ["Records", "Daily Files"] };
-    if (pathname.startsWith("/new-entry")) return { title: "Add New Entry", crumbs: ["Records", "New Entry"] };
-    if (pathname.startsWith("/records/")) return { title: "Record Details", crumbs: ["Records", "Record"] };
-    return { title: "CFX Portal", crumbs: ["CFX Portal"] };
+    const home: Crumb = { label: "CFX Portal", href: "/" };
+    const rec = (label: string, href?: string): Crumb[] => [home, { label: "Records" }, { label, href }];
+    if (pathname === "/") return { title: "Dashboard", crumbs: [home, { label: "Dashboard" }] };
+    if (pathname.startsWith("/working")) return { title: `Working Records (${fmt(counts.draft)})`, crumbs: rec("Working"), count: counts.draft };
+    if (pathname.startsWith("/pending")) return { title: `Pending Records (${fmt(counts.pending)})`, crumbs: rec("Pending"), count: counts.pending };
+    if (pathname.startsWith("/verified")) return { title: `Verified Records (${fmt(counts.passed)})`, crumbs: rec("Verified"), count: counts.passed };
+    if (pathname.startsWith("/collection-box")) return { title: `Collection Box (${fmt(counts.passed)})`, crumbs: rec("Collection Box") };
+    if (pathname.startsWith("/daily-files")) return { title: `Daily Files — All Records (${fmt(counts.total)})`, crumbs: rec("Daily Files") };
+    if (pathname.startsWith("/new-entry")) return { title: "Add New Entry", crumbs: rec("New Entry") };
+    if (pathname.startsWith("/records/")) return { title: "Record Details", crumbs: rec("Record") };
+    return { title: "CFX Portal", crumbs: [home] };
   })();
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/"));
@@ -278,16 +293,22 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-6">
+        <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-4 py-2.5 shadow-[0_1px_0_rgb(var(--slate-100))] sm:px-6">
           <button type="button" className="btn btn-secondary !px-2 md:hidden" onClick={() => setMobile((m) => !m)} aria-label="Open menu">
             {mobile ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
           <div className="min-w-0 flex-1">
             <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[11px] text-slate-500">
               {meta.crumbs.map((c, i) => (
-                <span key={c} className="flex items-center gap-1">
+                <span key={`${c.label}-${i}`} className="flex items-center gap-1">
                   {i > 0 && <ChevronRight className="h-3 w-3" />}
-                  <span className={i === meta.crumbs.length - 1 ? "text-slate-700" : ""}>{c}</span>
+                  {c.href && i < meta.crumbs.length - 1 ? (
+                    <Link href={c.href} className="rounded hover:text-indigo-700 hover:underline">
+                      {c.label}
+                    </Link>
+                  ) : (
+                    <span className={i === meta.crumbs.length - 1 ? "font-medium text-slate-700" : ""}>{c.label}</span>
+                  )}
                 </span>
               ))}
             </nav>
@@ -295,12 +316,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <ThemeSwitcher />
           {pathname !== "/new-entry" && (
-            <Link href="/new-entry" className="btn btn-primary" aria-label="New Entry">
+            <Link href="/new-entry" className="btn btn-primary !px-3.5 !py-2 shadow-sm" aria-label="New Entry">
               <Plus className="h-4 w-4" /> <span className="hidden sm:inline">New Entry</span>
             </Link>
           )}
           <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
-            <div className="hidden text-right leading-tight sm:block">
+            <span
+              aria-hidden
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-indigo-100 text-[12px] font-semibold text-indigo-700"
+            >
+              {initials(p.displayName)}
+            </span>
+            <div className="hidden leading-tight sm:block">
               <div className="max-w-[10rem] truncate text-[13px] font-medium text-slate-800">{p.displayName}</div>
               <div className="text-[11px] capitalize text-slate-500">{p.profile.role}</div>
             </div>
